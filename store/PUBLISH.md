@@ -29,7 +29,7 @@ Cách nhanh:
 1. Tạo repo GitHub public (ví dụ teams-archive)
 2. Đưa store/privacy.html lên nhánh main
 3. Settings → Pages → Deploy from main
-4. URL kiểu: https://<user>.github.io/teams-archive/privacy.html
+4. URL: https://buihuynhhung.github.io/teams-archive/privacy.html
 5. Mở URL bằng cửa sổ ẩn danh để kiểm tra
 ```
 

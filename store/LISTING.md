@@ -92,9 +92,9 @@ Your email (shown to users).
 
 Data types (if forced to tick something): Personally identifiable info / user content — **stored on device, not sent to developer**.
 
-Privacy policy URL: host `store/PRIVACY.md` on HTTPS (GitHub Pages, or a public repo file via GitHub Pages). Example after you push:
+Privacy policy URL (live):
 
-`https://<user>.github.io/teams-archive/privacy.html`
+`https://buihuynhhung.github.io/teams-archive/privacy.html`
 
 ---
 
