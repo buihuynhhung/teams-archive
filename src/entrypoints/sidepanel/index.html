@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Teams Archive</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div>
+        <h1>Teams Archive</h1>
+        <p class="sub" id="statsLine">Kho trống</p>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="kho" type="button">Kho</button>
+      <button class="tab" data-tab="backup" type="button">Sao lưu</button>
+    </nav>
+
+    <p class="banner" id="banner" hidden></p>
+    <p class="progress" id="progress" hidden></p>
+
+    <section id="panel-kho" class="panel">
+      <button type="button" id="btnOpenViewer" class="primary">Mở trang tìm kiếm (giao diện Teams)</button>
+      <div class="row">
+        <button type="button" id="btnRefresh">Làm mới danh sách Teams</button>
+        <button type="button" id="btnIngestCurrent" class="primary">Lưu hội thoại đang mở</button>
+      </div>
+      <div class="row">
+        <button type="button" id="btnIngestSelected" class="primary">Lưu các mục đã chọn</button>
+        <button type="button" id="btnStop" class="danger">Dừng</button>
+      </div>
+      <label class="check">
+        <input type="checkbox" id="incremental" checked />
+        Chỉ lấy tin mới hơn lần lưu trước
+      </label>
+      <input type="search" id="convFilter" placeholder="Lọc theo tên chat / channel…" />
+      <div id="convList" class="list"></div>
+    </section>
+
+    <section id="panel-backup" class="panel" hidden>
+      <p class="hint">Xuất backup trên máy này. Channel PDF gom reply vào từng thread.</p>
+      <div id="exportStatus" hidden>
+        <p id="exportStatusText">Đang tạo PDF, vui lòng chờ…</p>
+        <div class="bar"><div id="exportBarFill"></div></div>
+      </div>
+      <label class="grow">Định dạng
+        <select id="exportFormat">
+          <option value="jsonl">JSONL</option>
+          <option value="pdf">PDF</option>
+        </select>
+      </label>
+      <div class="row">
+        <button type="button" id="btnExportAll" class="primary">Xuất toàn bộ kho</button>
+      </div>
+      <div class="row">
+        <select id="exportConv">
+          <option value="">Chọn một hội thoại…</option>
+        </select>
+        <button type="button" id="btnExportOne">Xuất hội thoại này</button>
+      </div>
+      <button type="button" id="btnClear" class="danger">Xóa toàn bộ kho local</button>
+    </section>
+
+    <footer class="foot">
+      Capture dựa trên teams-web-chat-exporter (MIT). Chỉ đọc session Teams của bạn.
+    </footer>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Teams Archive</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div class="app">
+      <aside class="rail">
+        <div class="rail-head">
+          <div class="brand">Teams Archive</div>
+          <input id="convFilter" type="search" placeholder="Lọc hội thoại" />
+        </div>
+        <div id="convList" class="conv-list"></div>
+      </aside>
+      <main class="stage">
+        <header class="stage-head">
+          <div>
+            <h1 id="title">Chọn một hội thoại</h1>
+            <p class="sub" id="subtitle">Kho local trên máy này · bản 0.1.4</p>
+          </div>
+          <div class="search-wrap">
+            <input id="q" type="search" placeholder="Tìm trong kho… (Enter)" />
+          </div>
+        </header>
+        <div id="searchBar" class="search-bar" hidden>
+          <span id="searchMeta"></span>
+          <button type="button" id="btnClearSearch">Xóa tìm</button>
+        </div>
+        <div id="pane" class="pane">
+          <div class="empty-pane">Chọn chat hoặc channel ở cột trái, hoặc tìm ở trên.</div>
+        </div>
+      </main>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

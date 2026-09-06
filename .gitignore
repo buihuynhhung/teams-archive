@@ -1,0 +1,9 @@
+node_modules
+.output
+.wxt
+*.zip
+.DS_Store
+scripts/cdp-eval.mjs
+scripts/probe-*.js
+scripts/probe-*.mjs
+
