@@ -2,8 +2,6 @@
 
 Chrome extension lưu **chat** và **channel** Microsoft Teams trên máy, rồi tìm lại sau.
 
-Không phải bản clone của exporter file. Capture (đọc session Teams, Chat Service API, IndexedDB hội thoại) được lấy từ [gediz/teams-web-chat-exporter](https://github.com/gediz/teams-web-chat-exporter) (MIT). Phần còn lại là kho local + Side Panel search.
-
 Dữ liệu không gửi lên server của extension. Bạn vẫn phải tuân thủ policy công ty và Microsoft khi lưu hội thoại.
 
 ## Cài (unpacked)
