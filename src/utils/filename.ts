@@ -2,6 +2,7 @@
 export function safeFilePart(raw: string, max = 60): string {
   const cleaned = (raw || 'chat')
     .replace(/[<>:"/\\|?*@#]+/g, '-')
+    // eslint-disable-next-line no-control-regex -- strip control chars from file names
     .replace(/[\u0000-\u001f]/g, '')
     .replace(/\s+/g, '-')
     .replace(/-+/g, '-')

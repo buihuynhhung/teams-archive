@@ -102,23 +102,30 @@ export default defineContentScript({
         const requestId = req.requestId || `${Date.now()}`;
 
         (async () => {
-          const conversationId = typeof options.conversationId === 'string' && options.conversationId
-            ? options.conversationId
-            : await extractConversationId();
+          const conversationId =
+            typeof options.conversationId === 'string' && options.conversationId
+              ? options.conversationId
+              : await extractConversationId();
           if (!conversationId) {
-            sendResponse({ ok: false, error: 'Không xác định được hội thoại. Hãy mở một chat hoặc channel trên Teams.' });
+            sendResponse({
+              ok: false,
+              error: 'Không xác định được hội thoại. Hãy mở một chat hoặc channel trên Teams.',
+            });
             return;
           }
 
           const ping = (payload: Record<string, unknown>) => {
             try {
               void chrome.runtime.sendMessage({ type: 'SCRAPE_PROGRESS', payload: { conversationId, ...payload } });
-            } catch { /* popup may be closed */ }
+            } catch {
+              /* popup may be closed */
+            }
           };
 
-          let title = (typeof options.conversationTitle === 'string' && options.conversationTitle.trim())
-            ? options.conversationTitle.trim()
-            : conversationId;
+          let title =
+            typeof options.conversationTitle === 'string' && options.conversationTitle.trim()
+              ? options.conversationTitle.trim()
+              : conversationId;
           let kind: ConversationKind = options.conversationKind || 'chat';
           try {
             const { conversations } = await listConversationsFromIdbQuick();
@@ -127,7 +134,9 @@ export default defineContentScript({
               if (!options.conversationTitle) title = row.name || title;
               kind = row.kind || classifyKind(conversationId, conversations);
             }
-          } catch { /* title/kind stay as fallbacks */ }
+          } catch {
+            /* title/kind stay as fallbacks */
+          }
           if (kind === 'chat' && /@thread\.(tacv2|skype)$/i.test(conversationId)) kind = 'channel';
 
           const scrapeOpts: ScrapeOptions = {
@@ -138,8 +147,8 @@ export default defineContentScript({
             endAtISO: options.endAtISO ?? null,
           };
 
-          let converted: ExportMessage[] = [];
-          let source: 'graph' | 'ic3' | 'api' = 'api';
+          let converted: ExportMessage[];
+          let source: 'graph' | 'ic3' | 'api';
           let participants: import('../types/shared').Participant[] = [];
           let memberCount: number | undefined;
           let partialNetwork = false;
@@ -149,12 +158,13 @@ export default defineContentScript({
               conversationId,
               startAtISO: options.startAtISO ?? null,
               signal,
-              onProgress: p => ping({
-                phase: p.phase === 'replies' ? 'replies' : 'api-fetch',
-                messagesSoFar: p.messagesSoFar,
-                repliesSoFar: p.repliesSoFar,
-                roots: p.roots,
-              }),
+              onProgress: p =>
+                ping({
+                  phase: p.phase === 'replies' ? 'replies' : 'api-fetch',
+                  messagesSoFar: p.messagesSoFar,
+                  repliesSoFar: p.repliesSoFar,
+                  roots: p.roots,
+                }),
             });
             converted = channel.messages;
             source = channel.source;
@@ -172,7 +182,10 @@ export default defineContentScript({
               return;
             }
             if (!apiResult) {
-              sendResponse({ ok: false, error: 'Không đọc được Chat Service API. Đăng nhập lại Teams web rồi thử lại.' });
+              sendResponse({
+                ok: false,
+                error: 'Không đọc được Chat Service API. Đăng nhập lại Teams web rồi thử lại.',
+              });
               return;
             }
             converted = convertApiMessages(apiResult.messages, scrapeOpts, apiResult.userId);
@@ -220,7 +233,10 @@ export default defineContentScript({
             }));
             port.postMessage({ type: 'messages', messages: slice });
           }
-          port.postMessage({ type: signal.aborted ? 'error' : 'done', error: signal.aborted ? 'cancelled' : undefined });
+          port.postMessage({
+            type: signal.aborted ? 'error' : 'done',
+            error: signal.aborted ? 'cancelled' : undefined,
+          });
           port.disconnect();
         })()
           .catch(e => {

@@ -112,7 +112,11 @@ export function resolveReactionEmoji(rawKey: string): string | null {
   // Leading Unicode codepoint, e.g. "2716_heavymultiplicationx" → ✖.
   const hex = key.match(/^([0-9a-f]{4,5})(?:_|$)/i);
   if (hex) {
-    try { return String.fromCodePoint(parseInt(hex[1], 16)); } catch { /* invalid codepoint */ }
+    try {
+      return String.fromCodePoint(parseInt(hex[1], 16));
+    } catch {
+      /* invalid codepoint */
+    }
   }
 
   return null;

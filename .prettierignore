@@ -1,0 +1,8 @@
+pnpm-lock.yaml
+.output/
+.wxt/
+src/public/
+store/
+*.html
+*.md
+.github/

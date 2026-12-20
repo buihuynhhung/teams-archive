@@ -103,7 +103,7 @@ type DecryptedAccessToken = { secret?: string; expiresOn?: string };
 
 const b64uToBytes = (b: string): Uint8Array<ArrayBuffer> => {
   const s = b.replace(/-/g, '+').replace(/_/g, '/');
-  const p = s + '='.repeat((4 - s.length % 4) % 4);
+  const p = s + '='.repeat((4 - (s.length % 4)) % 4);
   const bin = atob(p);
   const out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
@@ -116,14 +116,20 @@ async function getMsalBaseKey(): Promise<CryptoKey | null> {
   const m = document.cookie.match(/msal\.cache\.encryption=([^;]+)/);
   if (!m) return null;
   let parsed: { key?: string };
-  try { parsed = JSON.parse(decodeURIComponent(m[1])); } catch { return null; }
+  try {
+    parsed = JSON.parse(decodeURIComponent(m[1]));
+  } catch {
+    return null;
+  }
   if (!parsed.key) return null;
   if (cachedBaseKey?.raw === parsed.key) return cachedBaseKey.key;
   try {
     const key = await crypto.subtle.importKey('raw', b64uToBytes(parsed.key), 'HKDF', false, ['deriveKey']);
     cachedBaseKey = { raw: parsed.key, key };
     return key;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 // MSAL key shape: msal.2|<accountId>|<env>|accesstoken|<clientId>|<realm>|<target>|
@@ -133,7 +139,11 @@ function getEncryptionContext(lsKey: string): string {
   return parts[3] === 'accesstoken' && parts[4] ? parts[4] : '';
 }
 
-async function decryptEntry(baseKey: CryptoKey, entry: EncryptedEntry, context: string): Promise<DecryptedAccessToken | null> {
+async function decryptEntry(
+  baseKey: CryptoKey,
+  entry: EncryptedEntry,
+  context: string,
+): Promise<DecryptedAccessToken | null> {
   if (!entry.nonce || !entry.data) return null;
   try {
     const derivedKey = await crypto.subtle.deriveKey(
@@ -149,7 +159,9 @@ async function decryptEntry(baseKey: CryptoKey, entry: EncryptedEntry, context: 
       b64uToBytes(entry.data),
     );
     return JSON.parse(new TextDecoder().decode(decrypted));
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 /** Find a valid (non-expired) MSAL access token matching the scope pattern. */
@@ -170,7 +182,9 @@ async function findValidToken(scopePattern: string): Promise<string | null> {
         const decrypted = await decryptEntry(baseKey, entry, getEncryptionContext(key));
         if (decrypted?.secret && Number(decrypted.expiresOn) > now) return decrypted.secret;
       }
-    } catch { /* skip malformed entries */ }
+    } catch {
+      /* skip malformed entries */
+    }
   }
   return null;
 }
@@ -180,10 +194,12 @@ export async function getIc3Token(): Promise<string | null> {
   // Standard commercial: ic3.teams.office.com
   // GCC High: ic3.teams.office365.us or chatsvcagg
   // Teams Free: mtsvc.fl.teams.microsoft.com (different consumer service)
-  return await findValidToken('ic3.teams.office.com')
-    || await findValidToken('ic3.teams.office365.us')
-    || await findValidToken('chatsvcagg')
-    || await findValidToken('mtsvc.fl.teams.microsoft.com');
+  return (
+    (await findValidToken('ic3.teams.office.com')) ||
+    (await findValidToken('ic3.teams.office365.us')) ||
+    (await findValidToken('chatsvcagg')) ||
+    (await findValidToken('mtsvc.fl.teams.microsoft.com'))
+  );
 }
 
 /** Get a valid Skype API token for the authz discovery endpoint. */
@@ -198,8 +214,7 @@ export async function getSkypeToken(): Promise<string | null> {
 /** Get a valid Graph API token for user resolution. */
 export async function getGraphToken(): Promise<string | null> {
   // Standard: graph.microsoft.com, GCC High: graph.microsoft.us
-  return await findValidToken('graph.microsoft.com')
-    || await findValidToken('graph.microsoft.us');
+  return (await findValidToken('graph.microsoft.com')) || (await findValidToken('graph.microsoft.us'));
 }
 
 /**
@@ -214,8 +229,12 @@ export async function getGraphToken(): Promise<string | null> {
  */
 export async function getSharePointToken(fileHost: string): Promise<string | null> {
   const host = (fileHost || '').toLowerCase().replace(/\.$/, '');
-  if (!host.endsWith('.sharepoint.com') && !host.endsWith('.sharepoint.us')
-      && !host.endsWith('.sharepoint-mil.us') && !host.endsWith('.sharepoint.cn')) {
+  if (
+    !host.endsWith('.sharepoint.com') &&
+    !host.endsWith('.sharepoint.us') &&
+    !host.endsWith('.sharepoint-mil.us') &&
+    !host.endsWith('.sharepoint.cn')
+  ) {
     return null;
   }
   // Match on full hostnames only. A bare tenant label was tried but dropped: it
@@ -258,8 +277,7 @@ export function getCurrentUserUuid(): string | null {
     return null;
   };
   // Prefer a Teams-scope access token; fall back to any access token.
-  return findWithFilter(k => teamsScopes.some(s => k.includes(s)))
-      ?? findWithFilter(() => true);
+  return findWithFilter(k => teamsScopes.some(s => k.includes(s))) ?? findWithFilter(() => true);
 }
 
 // ── User Resolution via Graph API ──────────────────────────────────────
@@ -302,37 +320,36 @@ async function resolveUsersIndividually(
 ): Promise<void> {
   const CONCURRENCY = 10;
   for (let i = 0; i < entries.length; i += CONCURRENCY) {
-    await Promise.all(entries.slice(i, i + CONCURRENCY).map(async ([uuid, originalMris]) => {
-      try {
-        const resp = await fetch(
-          `https://graph.microsoft.com/v1.0/users/${uuid}?$select=displayName`,
-          { headers: { 'Authorization': `Bearer ${graphToken}` }, signal: AbortSignal.timeout(5_000) },
-        );
-        if (!resp.ok) {
-          if (resp.status === 404) _graphUserCache.set(uuid, null);
-          if (errors.length < 3) errors.push(`HTTP ${resp.status} for ${uuid.slice(0, 8)}`);
-          return;
+    await Promise.all(
+      entries.slice(i, i + CONCURRENCY).map(async ([uuid, originalMris]) => {
+        try {
+          const resp = await fetch(`https://graph.microsoft.com/v1.0/users/${uuid}?$select=displayName`, {
+            headers: { Authorization: `Bearer ${graphToken}` },
+            signal: AbortSignal.timeout(5_000),
+          });
+          if (!resp.ok) {
+            if (resp.status === 404) _graphUserCache.set(uuid, null);
+            if (errors.length < 3) errors.push(`HTTP ${resp.status} for ${uuid.slice(0, 8)}`);
+            return;
+          }
+          const name = (await resp.json()).displayName;
+          if (name) {
+            _graphUserCache.set(uuid, name);
+            for (const mri of originalMris) result.set(mri, name);
+            result.set(`8:orgid:${uuid}`, name);
+            result.set(`gid:${uuid}`, name);
+          } else {
+            _graphUserCache.set(uuid, null);
+          }
+        } catch (e) {
+          if (errors.length < 3) errors.push(String(e));
         }
-        const name = (await resp.json()).displayName;
-        if (name) {
-          _graphUserCache.set(uuid, name);
-          for (const mri of originalMris) result.set(mri, name);
-          result.set(`8:orgid:${uuid}`, name);
-          result.set(`gid:${uuid}`, name);
-        } else {
-          _graphUserCache.set(uuid, null);
-        }
-      } catch (e) {
-        if (errors.length < 3) errors.push(String(e));
-      }
-    }));
+      }),
+    );
   }
 }
 
-export async function resolveUserNames(
-  mris: string[],
-  graphToken: string,
-): Promise<Map<string, string>> {
+export async function resolveUserNames(mris: string[], graphToken: string): Promise<Map<string, string>> {
   const result = new Map<string, string>();
   if (!mris.length || !graphToken) return result;
 
@@ -378,8 +395,8 @@ export async function resolveUserNames(
   // Cache semantics are unchanged: a 200 with a name caches the name; a 404
   // caches a null miss (so we don't retry it next popup); any other status
   // (429/5xx) is left uncached so a later call can retry.
-  const BATCH = 20;        // Graph v1.0 $batch hard limit
-  const IN_FLIGHT = 4;     // up to 80 users resolving at once
+  const BATCH = 20; // Graph v1.0 $batch hard limit
+  const IN_FLIGHT = 4; // up to 80 users resolving at once
   const errors: string[] = [];
   const entries = [...toFetch.entries()];
 
@@ -398,12 +415,14 @@ export async function resolveUserNames(
     // false (leave those UUIDs uncached for a later retry, keep using $batch).
     const runBatch = async (sub: [string, string[]][]): Promise<boolean> => {
       const requests = sub.map(([uuid], idx) => ({
-        id: String(idx), method: 'GET', url: `/users/${uuid}?$select=displayName`,
+        id: String(idx),
+        method: 'GET',
+        url: `/users/${uuid}?$select=displayName`,
       }));
       try {
         const resp = await fetch('https://graph.microsoft.com/v1.0/$batch', {
           method: 'POST',
-          headers: { 'Authorization': `Bearer ${graphToken}`, 'Content-Type': 'application/json' },
+          headers: { Authorization: `Bearer ${graphToken}`, 'Content-Type': 'application/json' },
           body: JSON.stringify({ requests }),
           signal: AbortSignal.timeout(20_000),
         });
@@ -447,7 +466,9 @@ export async function resolveUserNames(
         // batches), and remember so the rest of the bundle skips the probe.
         _graphBatchUnavailable = true;
         const remaining = entries.filter(([uuid]) => !_graphUserCache.has(uuid));
-        console.info(`[API] Graph $batch unavailable — falling back to individual /users lookups for ${remaining.length} user(s)`);
+        console.info(
+          `[API] Graph $batch unavailable — falling back to individual /users lookups for ${remaining.length} user(s)`,
+        );
         await resolveUsersIndividually(remaining, graphToken, result, errors);
         break;
       }
@@ -459,7 +480,9 @@ export async function resolveUserNames(
     // names fall back to other sources. Keeping it off the warn/error
     // channel stops it surfacing in the extension's chrome://extensions
     // Errors panel, while still logging to the page console for debugging.
-    console.info(`[API] Graph name resolution: ${uuidToMris.size} user(s) unresolved (often federated/guest 404s, expected) — ${errors.join('; ')}`);
+    console.info(
+      `[API] Graph name resolution: ${uuidToMris.size} user(s) unresolved (often federated/guest 404s, expected) — ${errors.join('; ')}`,
+    );
   }
 
   return result;
@@ -489,7 +512,8 @@ export async function resolveAvatarPhotos(
   if (!uuids.length || !graphToken || _graphPhotoBatchUnavailable) return result;
 
   const uniq = [...new Set(uuids)];
-  const BATCH = 20, IN_FLIGHT = 4;
+  const BATCH = 20,
+    IN_FLIGHT = 4;
   const subBatches: string[][] = [];
   for (let i = 0; i < uniq.length; i += BATCH) subBatches.push(uniq.slice(i, i + BATCH));
 
@@ -500,7 +524,7 @@ export async function resolveAvatarPhotos(
     try {
       const resp = await fetch('https://graph.microsoft.com/v1.0/$batch', {
         method: 'POST',
-        headers: { 'Authorization': `Bearer ${graphToken}`, 'Content-Type': 'application/json' },
+        headers: { Authorization: `Bearer ${graphToken}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ requests }),
         // Honor the scrape's abort (STOP_EXPORT) AND a 30s timeout, so a cancel
         // mid-batch is not stuck waiting for the POST to return.
@@ -514,7 +538,7 @@ export async function resolveAvatarPhotos(
         if (uuid === undefined) continue;
         if (r.status === 200 && typeof r.body === 'string' && r.body) {
           const ct = (r.headers && (r.headers['Content-Type'] || r.headers['content-type'])) || 'image/jpeg';
-          const approxBytes = Math.floor(r.body.length * 3 / 4); // base64 -> bytes
+          const approxBytes = Math.floor((r.body.length * 3) / 4); // base64 -> bytes
           // Within size -> resolved. OVER size -> leave ABSENT (not null), so the
           // caller's per-UUID path classifies it exactly like the legacy code
           // (a non-404 failure, not cached as a permanent no-photo).
@@ -558,8 +582,7 @@ export async function resolveAvatarPhotos(
 // the redirect-follow fails without the same host_permission.
 
 export type SharePointFetchResult =
-  | { ok: true; bytes: Uint8Array; mime: string }
-  | { ok: false; status: number; statusText: string; reason: string };
+  { ok: true; bytes: Uint8Array; mime: string } | { ok: false; status: number; statusText: string; reason: string };
 
 // Sniff whether a fetched payload is actually an image. SharePoint/OneDrive
 // serve a "request access" / sign-in HTML page at HTTP 200 when the user lacks
@@ -571,13 +594,14 @@ export type SharePointFetchResult =
 function isImagePayload(bytes: Uint8Array): boolean {
   const b = bytes;
   const has = (sig: number[], off = 0) => sig.every((v, i) => b[off + i] === v);
-  if (has([0xff, 0xd8, 0xff])) return true;                                          // JPEG
-  if (has([0x89, 0x50, 0x4e, 0x47])) return true;                                    // PNG
-  if (has([0x47, 0x49, 0x46, 0x38])) return true;                                    // GIF87a/89a
+  if (has([0xff, 0xd8, 0xff])) return true; // JPEG
+  if (has([0x89, 0x50, 0x4e, 0x47])) return true; // PNG
+  if (has([0x47, 0x49, 0x46, 0x38])) return true; // GIF87a/89a
   if (has([0x52, 0x49, 0x46, 0x46]) && has([0x57, 0x45, 0x42, 0x50], 8)) return true; // RIFF....WEBP
-  if (has([0x42, 0x4d])) return true;                                                // BMP
-  if (has([0x49, 0x49, 0x2a, 0x00]) || has([0x4d, 0x4d, 0x00, 0x2a])) return true;   // TIFF
-  if (has([0x66, 0x74, 0x79, 0x70], 4)) {                                            // ....ftyp (HEIC/HEIF/AVIF)
+  if (has([0x42, 0x4d])) return true; // BMP
+  if (has([0x49, 0x49, 0x2a, 0x00]) || has([0x4d, 0x4d, 0x00, 0x2a])) return true; // TIFF
+  if (has([0x66, 0x74, 0x79, 0x70], 4)) {
+    // ....ftyp (HEIC/HEIF/AVIF)
     const brand = String.fromCharCode(b[8] || 0, b[9] || 0, b[10] || 0, b[11] || 0);
     if (/heic|heix|hevc|heim|heis|mif1|msf1|avif/i.test(brand)) return true;
   }
@@ -593,10 +617,7 @@ function isImagePayload(bytes: Uint8Array): boolean {
  * `*.sharepoint.com/.us/.cn/-mil.us` are in host_permissions and the
  * work/school SharePoint hosts honour CORS for the Teams origin.
  */
-export async function fetchSharePointFile(
-  url: string,
-  signal?: AbortSignal,
-): Promise<SharePointFetchResult> {
+export async function fetchSharePointFile(url: string, signal?: AbortSignal): Promise<SharePointFetchResult> {
   try {
     const resp = await fetch(url, {
       credentials: 'include',
@@ -612,7 +633,12 @@ export async function fetchSharePointFile(
       // 200 OK but the body isn't an image — SharePoint/OneDrive returned a
       // "request access" / sign-in HTML page. Saving it would be a broken
       // image, so report a failed fetch; the caller renders a link placeholder.
-      return { ok: false, status: resp.status, statusText: 'non-image body', reason: 'SharePoint returned a non-image response (access/sign-in page)' };
+      return {
+        ok: false,
+        status: resp.status,
+        statusText: 'non-image body',
+        reason: 'SharePoint returned a non-image response (access/sign-in page)',
+      };
     }
     const mime = resp.headers.get('content-type')?.split(';')[0]?.trim() || 'application/octet-stream';
     return { ok: true, bytes, mime };
@@ -655,7 +681,9 @@ export function collectUnresolvedMris(messages: TeamsApiMessage[]): string[] {
         const parsed = typeof ctx === 'string' ? JSON.parse(ctx) : ctx;
         const sender = (parsed as Record<string, string>).originalSender;
         if (sender && !knownMris.has(sender)) unresolved.add(sender);
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
     }
 
     // Unresolved reactor MRIs
@@ -665,12 +693,14 @@ export function collectUnresolvedMris(messages: TeamsApiMessage[]): string[] {
         const parsed = typeof emotions === 'string' ? JSON.parse(emotions) : emotions;
         if (Array.isArray(parsed)) {
           for (const e of parsed) {
-            for (const u of (e.users || [])) {
+            for (const u of e.users || []) {
               if (u.mri && !knownMris.has(u.mri)) unresolved.add(u.mri);
             }
           }
         }
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
     }
 
     // Add/remove member system events (ThreadActivity/AddMember, DeleteMember,
@@ -751,7 +781,9 @@ async function getTeamsFreeAesKey(): Promise<CryptoKey | null> {
       const key = await crypto.subtle.importKey('raw', b64uToBytes(exported), { name: 'AES-CBC' }, false, ['decrypt']);
       _cachedTeamsFreeAesKey = { raw: exported, key };
       return key;
-    } catch { /* skip malformed */ }
+    } catch {
+      /* skip malformed */
+    }
   }
   return null;
 }
@@ -768,7 +800,9 @@ async function decryptTeamsFreeItem(item: TeamsFreeEncryptedItem): Promise<strin
       b64uToBytes(item.encryptedToken),
     );
     return new TextDecoder().decode(pt);
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -808,7 +842,9 @@ async function getTeamsFreeChatAuth(): Promise<{ token: string; chatServiceUrl?:
       const userDetails = item.userDetails as Record<string, unknown> | undefined;
       const userRegion = typeof userDetails?.region === 'string' ? userDetails.region : '';
       return { token, chatServiceUrl, userRegion };
-    } catch { /* skip */ }
+    } catch {
+      /* skip */
+    }
   }
   return null;
 }
@@ -841,8 +877,7 @@ async function loadTeamsFreeProfiles(): Promise<Map<string, string>> {
   // Gate: only Teams Free has the consumer-Skype profile records this
   // function is built for. Work/School returns immediately so we don't
   // touch their (similarly named but different-schema) profiles store.
-  if (typeof location === 'undefined'
-      || !location.hostname.toLowerCase().includes('teams.live.com')) {
+  if (typeof location === 'undefined' || !location.hostname.toLowerCase().includes('teams.live.com')) {
     return new Map();
   }
   const now = Date.now();
@@ -852,7 +887,11 @@ async function loadTeamsFreeProfiles(): Promise<Map<string, string>> {
     const out = new Map<string, string>();
     if (!('indexedDB' in self)) return out;
     let dbs: IDBDatabaseInfo[];
-    try { dbs = await indexedDB.databases(); } catch { return out; }
+    try {
+      dbs = await indexedDB.databases();
+    } catch {
+      return out;
+    }
     const profilesDb = dbs.find(d => typeof d.name === 'string' && /^Teams:profiles:/.test(d.name));
     if (!profilesDb?.name) return out;
     let db: IDBDatabase;
@@ -862,7 +901,9 @@ async function loadTeamsFreeProfiles(): Promise<Map<string, string>> {
         req.onsuccess = () => res(req.result);
         req.onerror = () => rej(req.error);
       });
-    } catch { return out; }
+    } catch {
+      return out;
+    }
     try {
       if (!db.objectStoreNames.contains('profiles')) return out;
       const records = await new Promise<Array<{ mri?: string; displayName?: string }>>((res, rej) => {
@@ -879,7 +920,11 @@ async function loadTeamsFreeProfiles(): Promise<Map<string, string>> {
         // Bare-id alias for `<part identity="X">` lookups (X has no `8:` prefix).
         if (mri.startsWith('8:')) out.set(mri.slice(2), name);
       }
-    } catch { /* swallow */ } finally { db.close(); }
+    } catch {
+      /* swallow */
+    } finally {
+      db.close();
+    }
     return out;
   })();
   try {
@@ -912,7 +957,9 @@ function readTmpAuthDiscover(suffix: string): unknown | null {
     try {
       const entry = JSON.parse(localStorage.getItem(key) || '');
       return entry?.item ?? null;
-    } catch { /* not JSON; skip */ }
+    } catch {
+      /* not JSON; skip */
+    }
   }
   return null;
 }
@@ -952,16 +999,20 @@ function getAuthzUrl(): string | null {
  * and the IC3 token is irrelevant — there's no IC3 service in Teams
  * Free.
  */
-export async function discover(skypeToken: string): Promise<{ chatServiceUrl: string; userRegion: string; messagingToken?: string }> {
+export async function discover(
+  skypeToken: string,
+): Promise<{ chatServiceUrl: string; userRegion: string; messagingToken?: string }> {
   const authzUrl = getAuthzUrl();
   if (!authzUrl) {
-    throw new Error('authz failed: no authz URL available (Teams Free needs Teams app to complete its own discovery first)');
+    throw new Error(
+      'authz failed: no authz URL available (Teams Free needs Teams app to complete its own discovery first)',
+    );
   }
   console.log(`[API] authz endpoint: ${authzUrl}`);
   const resp = await fetch(authzUrl, {
     method: 'POST',
     headers: {
-      'Authorization': `Bearer ${skypeToken}`,
+      Authorization: `Bearer ${skypeToken}`,
       'Content-Type': 'application/json',
     },
     body: '{}',
@@ -994,9 +1045,11 @@ export async function discover(skypeToken: string): Promise<{ chatServiceUrl: st
   // no registration step). Confirmed against a HAR capture of Teams'
   // own client. Substitute the URL here so fetchAllMessages naturally
   // emits the proxied form.
-  if (location.hostname.toLowerCase().includes('teams.live.com')
-      && chatServiceUrl
-      && /msgapi\.teams\.live\.com/i.test(chatServiceUrl)) {
+  if (
+    location.hostname.toLowerCase().includes('teams.live.com') &&
+    chatServiceUrl &&
+    /msgapi\.teams\.live\.com/i.test(chatServiceUrl)
+  ) {
     chatServiceUrl = 'https://teams.live.com/api/chatsvc/consumer';
   }
 
@@ -1059,10 +1112,14 @@ function classifyConversationKind(ptt: string | undefined, convId?: string): Con
     if (NON_EXPORTABLE_PREFIXES.some(p => ptt.startsWith(p))) return null;
   }
   switch (ptt) {
-    case 'OneToOneChat': return 'chat';
-    case 'Chat':         return 'group';
-    case 'Meeting':      return 'meeting';
-    case 'TeamsStandardChannel': return 'channel';
+    case 'OneToOneChat':
+      return 'chat';
+    case 'Chat':
+      return 'group';
+    case 'Meeting':
+      return 'meeting';
+    case 'TeamsStandardChannel':
+      return 'channel';
   }
   // Unknown / unspecified. Look at the id shape to guess a sensible kind.
   if (convId) {
@@ -1122,9 +1179,10 @@ function formatMeetingDate(iso: string | undefined): string | undefined {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return undefined;
   const sameYear = d.getFullYear() === new Date().getFullYear();
-  return d.toLocaleDateString(undefined, sameYear
-    ? { month: 'short', day: 'numeric' }
-    : { year: 'numeric', month: 'short', day: 'numeric' });
+  return d.toLocaleDateString(
+    undefined,
+    sameYear ? { month: 'short', day: 'numeric' } : { year: 'numeric', month: 'short', day: 'numeric' },
+  );
 }
 
 // Module-scope cache for Graph /me/joinedTeams. The call is ~2 s on
@@ -1137,7 +1195,7 @@ async function fetchJoinedTeams(graphToken: string): Promise<Map<string, string>
   if (_joinedTeamsCache) return _joinedTeamsCache;
   try {
     const resp = await fetch('https://graph.microsoft.com/v1.0/me/joinedTeams', {
-      headers: { 'Authorization': `Bearer ${graphToken}` },
+      headers: { Authorization: `Bearer ${graphToken}` },
       signal: AbortSignal.timeout(15_000),
     });
     if (!resp.ok) return new Map();
@@ -1230,10 +1288,10 @@ async function enrichClassifiedConversations(
   const graphToken = await getGraphToken();
 
   // Identify enrichment targets in a single pass.
-  const mrisToResolve = new Set<string>();       // 1:1 other-parties + roster members
-  const unnamedGroupIds: string[] = [];          // groups missing a topic
-  const teamGroupIds = new Set<string>();        // channel parent-team ids
-  if (selfUuid) mrisToResolve.add(uuidToMri(selfUuid));  // for self-chat labels
+  const mrisToResolve = new Set<string>(); // 1:1 other-parties + roster members
+  const unnamedGroupIds: string[] = []; // groups missing a topic
+  const teamGroupIds = new Set<string>(); // channel parent-team ids
+  if (selfUuid) mrisToResolve.add(uuidToMri(selfUuid)); // for self-chat labels
   for (const { conv, kind } of work) {
     if (kind === 'chat') {
       const other = extractOtherPartyUuid(conv.id!, selfUuid);
@@ -1250,13 +1308,13 @@ async function enrichClassifiedConversations(
   // independent; group rosters provide the membership lists for the
   // unnamed-group label path.
   const [teamMap, groupRosterResults] = await Promise.all([
-    teamGroupIds.size > 0 && graphToken
-      ? fetchJoinedTeams(graphToken)
-      : Promise.resolve(new Map<string, string>()),
-    Promise.all(unnamedGroupIds.map(async (id) => ({
-      id,
-      roster: await fetchThreadRoster(config, id),
-    }))),
+    teamGroupIds.size > 0 && graphToken ? fetchJoinedTeams(graphToken) : Promise.resolve(new Map<string, string>()),
+    Promise.all(
+      unnamedGroupIds.map(async id => ({
+        id,
+        roster: await fetchThreadRoster(config, id),
+      })),
+    ),
   ]);
 
   // Index group rosters by thread + collect their MRIs into the Graph
@@ -1273,9 +1331,10 @@ async function enrichClassifiedConversations(
     for (const m of roster.members) mrisToResolve.add(m.mri);
   }
 
-  const nameMap = (graphToken && mrisToResolve.size > 0)
-    ? await resolveUserNames([...mrisToResolve], graphToken)
-    : new Map<string, string>();
+  const nameMap =
+    graphToken && mrisToResolve.size > 0
+      ? await resolveUserNames([...mrisToResolve], graphToken)
+      : new Map<string, string>();
 
   // Local contact cache — Teams stores display names for users we've
   // exchanged messages with, including some federated contacts whose
@@ -1305,10 +1364,10 @@ async function enrichClassifiedConversations(
   }
   if (externalChatsNeedingRoster.length > 0) {
     const externalRosters = await Promise.all(
-      externalChatsNeedingRoster.map(async (id) => ({
+      externalChatsNeedingRoster.map(async id => ({
         id,
         roster: await fetchThreadRoster(config, id),
-      }))
+      })),
     );
     for (const { id, roster } of externalRosters) {
       rosterByThread.set(id, roster.members);
@@ -1331,9 +1390,7 @@ async function enrichClassifiedConversations(
       const other = extractOtherPartyUuid(conv.id!, selfUuid);
       if (other === 'self') {
         isSelfChat = true;
-        name = (selfUuid && nameMap.get(uuidToMri(selfUuid)))
-          || conv.lastMessage?.imdisplayname?.trim()
-          || '';
+        name = (selfUuid && nameMap.get(uuidToMri(selfUuid))) || conv.lastMessage?.imdisplayname?.trim() || '';
       } else if (topic && !isScrubbedTopic(topic)) {
         // chatTitle.shortTitle was promoted into topic upstream —
         // for federated 1:1s this is Teams' own pre-computed name
@@ -1362,12 +1419,16 @@ async function enrichClassifiedConversations(
             name = cachedName;
           } else {
             const senders = sendersByConv.get(conv.id!) || [];
-            const nonSelfSender = senders.find(s => !selfMriSubstring || !s.mri.toLowerCase().includes(selfMriSubstring));
+            const nonSelfSender = senders.find(
+              s => !selfMriSubstring || !s.mri.toLowerCase().includes(selfMriSubstring),
+            );
             if (nonSelfSender) {
               name = nonSelfSender.name;
             } else {
               const roster = rosterByThread.get(conv.id!) || [];
-              const otherMember = roster.find(m => !selfMriSubstring || !m.mri.toLowerCase().includes(selfMriSubstring));
+              const otherMember = roster.find(
+                m => !selfMriSubstring || !m.mri.toLowerCase().includes(selfMriSubstring),
+              );
               if (otherMember?.friendlyName) {
                 name = otherMember.friendlyName;
               } else {
@@ -1377,7 +1438,9 @@ async function enrichClassifiedConversations(
                 if (lmName && !lmSenderIsSelf) {
                   name = lmName;
                 } else {
-                  const when = formatMeetingDate(conv.lastMessage?.composetime || conv.lastMessage?.originalarrivaltime);
+                  const when = formatMeetingDate(
+                    conv.lastMessage?.composetime || conv.lastMessage?.originalarrivaltime,
+                  );
                   if (when) subtitle = when;
                 }
               }
@@ -1396,9 +1459,7 @@ async function enrichClassifiedConversations(
         // friendlyName.
         const roster = rosterByThread.get(conv.id!) || [];
         const senders = sendersByConv.get(conv.id!) || [];
-        const others = selfMriSubstring
-          ? roster.filter(m => !m.mri.toLowerCase().includes(selfMriSubstring))
-          : roster;
+        const others = selfMriSubstring ? roster.filter(m => !m.mri.toLowerCase().includes(selfMriSubstring)) : roster;
         const senderNonSelf = selfMriSubstring
           ? senders.filter(s => !s.mri.toLowerCase().includes(selfMriSubstring))
           : senders;
@@ -1425,15 +1486,14 @@ async function enrichClassifiedConversations(
         }
 
         const sorted = [...candidatesByMri.values()].sort((a, b) =>
-          (a.name.split(/\s+/)[0] || a.name).localeCompare(b.name.split(/\s+/)[0] || b.name)
+          (a.name.split(/\s+/)[0] || a.name).localeCompare(b.name.split(/\s+/)[0] || b.name),
         );
         const picked = sorted.slice(0, 3).map(c => c.name);
         if (picked.length > 0) {
           groupMembers = picked;
           const apiTotal = rosterTotalByThread.get(conv.id!);
-          const totalOthers = apiTotal != null
-            ? Math.max(0, apiTotal - 1)
-            : Math.max(others.length, candidatesByMri.size);
+          const totalOthers =
+            apiTotal != null ? Math.max(0, apiTotal - 1) : Math.max(others.length, candidatesByMri.size);
           const extra = Math.max(0, totalOthers - picked.length);
           if (extra > 0) groupExtraMembers = extra;
         }
@@ -1480,7 +1540,7 @@ async function enrichClassifiedConversations(
   if (!out.some(c => c.id === '48:notes')) {
     try {
       const r = await fetch(`${config.chatServiceUrl}/v1/users/ME/conversations/48:notes`, {
-        headers: { 'Authorization': `Bearer ${config.ic3Token}` },
+        headers: { Authorization: `Bearer ${config.ic3Token}` },
         signal: AbortSignal.timeout(5_000),
       });
       if (r.ok) {
@@ -1492,14 +1552,15 @@ async function enrichClassifiedConversations(
         out.unshift({
           id: '48:notes',
           kind: 'chat',
-          name: selfName,               // empty when Graph missed; picker localises
+          name: selfName, // empty when Graph missed; picker localises
           isSelfChat: true,
-          lastActivity: data.lastMessage?.composetime
-            || data.lastMessage?.originalarrivaltime
-            || new Date().toISOString(),
+          lastActivity:
+            data.lastMessage?.composetime || data.lastMessage?.originalarrivaltime || new Date().toISOString(),
         });
       }
-    } catch { /* 404 / network / timeout — user has no self-chat or it's not reachable */ }
+    } catch {
+      /* 404 / network / timeout — user has no self-chat or it's not reachable */
+    }
   }
 
   // Recency-first. Missing timestamps sink to the bottom.
@@ -1533,10 +1594,7 @@ async function enrichClassifiedConversations(
  */
 export async function listConversationsFromIdbQuick(): Promise<ListConversationsResult> {
   const { readConversationList, readFolders } = await import('./teams-state');
-  const [records, rawFolders] = await Promise.all([
-    readConversationList(),
-    readFolders(),
-  ]);
+  const [records, rawFolders] = await Promise.all([readConversationList(), readFolders()]);
   if (records.length === 0) return { conversations: [], folders: [] };
   // Folder index here too — the quick path renders the full picker UI
   // including the folder rail, so we need the folders ready on first
@@ -1582,9 +1640,10 @@ export async function listConversationsFromIdbQuick(): Promise<ListConversations
       name,
       isSelfChat: isSelfChat || undefined,
       folderIds: folderIds && folderIds.length > 0 ? folderIds : undefined,
-      lastActivity: r.lastMessage?.composetime
-        || r.lastMessage?.originalarrivaltime
-        || (r.lastMessageTimeUtc ? new Date(r.lastMessageTimeUtc).toISOString() : undefined),
+      lastActivity:
+        r.lastMessage?.composetime ||
+        r.lastMessage?.originalarrivaltime ||
+        (r.lastMessageTimeUtc ? new Date(r.lastMessageTimeUtc).toISOString() : undefined),
     });
   }
   out.sort((a, b) => (b.lastActivity || '').localeCompare(a.lastActivity || ''));
@@ -1621,21 +1680,17 @@ export type ListConversationsResult = {
 // Match by NAME rather than folderType: Teams' folderType for user-
 // created folders varies (UserDefined, CustomChatList, etc. across
 // tenants and versions). Name is the stable contract.
-const SYSTEM_FOLDER_NAMES = new Set([
-  'MeetingChats',
-  'MutedChats',
-  'QuickViews',
-  'RecentChats',
-  'TeamsAndChannels',
-]);
+const SYSTEM_FOLDER_NAMES = new Set(['MeetingChats', 'MutedChats', 'QuickViews', 'RecentChats', 'TeamsAndChannels']);
 
-function buildFolderIndex(rawFolders: Array<{
-  id: string;
-  name?: string;
-  folderType?: string;
-  isHidden?: boolean;
-  conversations?: Array<{ id: string }>;
-}>): { folders: FolderSummary[]; folderIdsByConv: Map<string, string[]> } {
+function buildFolderIndex(
+  rawFolders: Array<{
+    id: string;
+    name?: string;
+    folderType?: string;
+    isHidden?: boolean;
+    conversations?: Array<{ id: string }>;
+  }>,
+): { folders: FolderSummary[]; folderIdsByConv: Map<string, string[]> } {
   const folders: FolderSummary[] = [];
   const folderIdsByConv = new Map<string, string[]>();
   for (const f of rawFolders) {
@@ -1679,10 +1734,7 @@ export async function listConversationsFromIdb(
   _opts: { includeHidden?: boolean } = {},
 ): Promise<ListConversationsResult> {
   const { readConversationList, readFolders } = await import('./teams-state');
-  const [records, rawFolders] = await Promise.all([
-    readConversationList(),
-    readFolders(),
-  ]);
+  const [records, rawFolders] = await Promise.all([readConversationList(), readFolders()]);
   if (records.length === 0) return { conversations: [], folders: [] };
 
   // Don't filter by threadProperties.hidden. The flag turns out to
@@ -1757,14 +1809,15 @@ function idbThreadTypeToProductThreadType(t: string | undefined, id: string): st
   switch (t) {
     case 'chat':
       // IDB collapses 1:1 and group under 'chat'. Disambiguate by id.
-      return /^19:[a-f0-9-]{36}_[a-f0-9-]{36}@/i.test(id) || id === '48:notes'
-        ? 'OneToOneChat' : 'Chat';
-    case 'meeting': return 'Meeting';
-    case 'channel': return 'TeamsStandardChannel';
-    default: return undefined;
+      return /^19:[a-f0-9-]{36}_[a-f0-9-]{36}@/i.test(id) || id === '48:notes' ? 'OneToOneChat' : 'Chat';
+    case 'meeting':
+      return 'Meeting';
+    case 'channel':
+      return 'TeamsStandardChannel';
+    default:
+      return undefined;
   }
 }
-
 
 // ── Active Conversation ID ─────────────────────────────────────────────
 
@@ -1855,14 +1908,14 @@ function buildMessagingHeaders(url: string, token: string): Record<string, strin
     // HAR capture. The other four headers identify the client (Teams
     // Free / SfL surface); the proxy 401s without them.
     return {
-      'authentication': `skypetoken=${token}`,
-      'behavioroverride': 'redirectAs404',
+      authentication: `skypetoken=${token}`,
+      behavioroverride: 'redirectAs404',
       'ms-ic3-product': 'tfl',
       'ms-ic3-additional-product': 'Sfl',
       'x-ms-request-priority': '0',
     };
   }
-  return { 'Authorization': `Bearer ${token}` };
+  return { Authorization: `Bearer ${token}` };
 }
 
 // Combine two AbortSignals so the resulting signal aborts when EITHER
@@ -1880,17 +1933,17 @@ function combineAbortSignals(a: AbortSignal | undefined, b: AbortSignal): AbortS
   return ctrl.signal;
 }
 
-export async function fetchPageWithRetry(
-  url: string,
-  token: string,
-  signal?: AbortSignal,
-): Promise<MessagesResponse> {
+export async function fetchPageWithRetry(url: string, token: string, signal?: AbortSignal): Promise<MessagesResponse> {
   // Guard: only attach the live messaging token to a Microsoft host. A
   // non-Microsoft host here means a poisoned chatServiceUrl/backwardLink is
   // trying to exfiltrate the token. Warn-only for now (ENFORCE_HOST_GUARD).
   if (!isMicrosoftApiHost(url)) {
     let host = 'unparseable';
-    try { host = new URL(url).host; } catch { /* keep placeholder */ }
+    try {
+      host = new URL(url).host;
+    } catch {
+      /* keep placeholder */
+    }
     console.warn(`[API:guard] credentialed messaging fetch to non-Microsoft host: ${host}`);
     if (ENFORCE_HOST_GUARD) {
       throw new TypeError(`Refusing to send messaging token to non-Microsoft host: ${host}`);
@@ -1944,7 +1997,9 @@ export async function fetchPageWithRetry(
       if ((timedOut || isNetworkError(err)) && netRetries < NETWORK_RETRIES && attempt < MAX_RETRIES) {
         netRetries++;
         shortTimeoutNext = true; // only the next (retry) attempt gets the shorter timeout
-        console.log(`[API] Network ${timedOut ? 'timeout' : 'error'} on page fetch, retrying once in ${NETWORK_RETRY_BACKOFF_MS}ms`);
+        console.log(
+          `[API] Network ${timedOut ? 'timeout' : 'error'} on page fetch, retrying once in ${NETWORK_RETRY_BACKOFF_MS}ms`,
+        );
         await sleep(NETWORK_RETRY_BACKOFF_MS);
         continue;
       }
@@ -1967,9 +2022,15 @@ export async function fetchPageWithRetry(
       }
       const wwwAuth = resp.headers.get('www-authenticate');
       let body = '';
-      try { body = (await resp.clone().text()).slice(0, 400); } catch { /* ignore */ }
-      console.warn(`[API] 401 from messaging`,
-        JSON.stringify({ url, headers: headerSummary, wwwAuthenticate: wwwAuth, bodySnippet: body }));
+      try {
+        body = (await resp.clone().text()).slice(0, 400);
+      } catch {
+        /* ignore */
+      }
+      console.warn(
+        `[API] 401 from messaging`,
+        JSON.stringify({ url, headers: headerSummary, wwwAuthenticate: wwwAuth, bodySnippet: body }),
+      );
     }
 
     if (resp.status === 429) {
@@ -2067,7 +2128,9 @@ export async function fetchAllMessages(
       // genuine network error; a user abort or a first-page failure still
       // propagates so cancel handling / DOM fallback runs unchanged.
       if (!signal?.aborted && isNetworkError(err) && allMessages.length > 0) {
-        console.warn(`[API] Network error after ${allMessages.length} messages (page ${page}); keeping the partial chat`);
+        console.warn(
+          `[API] Network error after ${allMessages.length} messages (page ${page}); keeping the partial chat`,
+        );
         lastFetchTruncatedNetwork = true;
         break;
       }
@@ -2092,11 +2155,16 @@ export async function fetchAllMessages(
     // Early stop for date-bound exports: pagination walks newest → oldest, so
     // once any message in this page is older than startAtMs, all subsequent
     // pages are entirely older — no more in-range messages to fetch.
-    if (Number.isFinite(startAtMs) && messages.some(m => {
-      const ts = Date.parse(m.composetime || m.originalarrivaltime || '');
-      return Number.isFinite(ts) && ts < startAtMs;
-    })) {
-      console.log(`[API] Reached startAt boundary at page ${page}, stopping pagination (${allMessages.length} messages fetched)`);
+    if (
+      Number.isFinite(startAtMs) &&
+      messages.some(m => {
+        const ts = Date.parse(m.composetime || m.originalarrivaltime || '');
+        return Number.isFinite(ts) && ts < startAtMs;
+      })
+    ) {
+      console.log(
+        `[API] Reached startAt boundary at page ${page}, stopping pagination (${allMessages.length} messages fetched)`,
+      );
       break;
     }
 
@@ -2136,7 +2204,9 @@ type ApiScrapeFailure = {
   isNetworkError: boolean;
 };
 let lastApiScrapeFailure: ApiScrapeFailure | null = null;
-export function getLastApiScrapeFailure(): ApiScrapeFailure | null { return lastApiScrapeFailure; }
+export function getLastApiScrapeFailure(): ApiScrapeFailure | null {
+  return lastApiScrapeFailure;
+}
 
 // Set true when fetchAllMessages salvaged a PARTIAL chat after a mid-pagination
 // network error (kept the pages already fetched instead of discarding them).
@@ -2159,7 +2229,16 @@ function isNetworkError(err: unknown): boolean {
 export async function apiScrape(
   onProgress?: (p: FetchProgress) => void,
   options?: { signal?: AbortSignal; startAtISO?: string | null; conversationId?: string | null },
-): Promise<{ messages: TeamsApiMessage[]; conversationId: string; userId: string | null; userRegion: string; ic3Token: string; participants?: Participant[]; memberCount?: number; partialNetwork?: boolean } | null> {
+): Promise<{
+  messages: TeamsApiMessage[];
+  conversationId: string;
+  userId: string | null;
+  userRegion: string;
+  ic3Token: string;
+  participants?: Participant[];
+  memberCount?: number;
+  partialNetwork?: boolean;
+} | null> {
   const signal = options?.signal;
   const startAtISO = options?.startAtISO ?? null;
   const explicitConvId = options?.conversationId ?? null;
@@ -2238,14 +2317,15 @@ export async function apiScrape(
     // (Member name resolution via Graph below is independent of this.)
     let rosterMembers: RosterMember[] = [];
     let memberCount: number | undefined;
-    const isOneOnOne = conversationId === '48:notes'
-      || /^19:[a-f0-9-]{36}_[a-f0-9-]{36}@/i.test(conversationId);
+    const isOneOnOne = conversationId === '48:notes' || /^19:[a-f0-9-]{36}_[a-f0-9-]{36}@/i.test(conversationId);
     if (!isOneOnOne) {
       try {
         const roster = await fetchThreadRoster(config, conversationId);
         rosterMembers = roster.members;
         memberCount = roster.totalMemberCount;
-      } catch { /* roster optional */ }
+      } catch {
+        /* roster optional */
+      }
     }
 
     // Step 5: Resolve unresolved MRIs (forwarded senders, reactors, add/remove
@@ -2296,9 +2376,8 @@ export async function apiScrape(
     const seenParticipant = new Set<string>();
     for (const m of rosterMembers) {
       const uuid = extractUuid(m.mri);
-      const name = resolvedNames.get(m.mri)
-        || (uuid ? resolvedNames.get(`8:orgid:${uuid}`) : undefined)
-        || m.friendlyName;
+      const name =
+        resolvedNames.get(m.mri) || (uuid ? resolvedNames.get(`8:orgid:${uuid}`) : undefined) || m.friendlyName;
       if (!name) continue;
       const key = (uuid || m.mri).toLowerCase();
       if (seenParticipant.has(key)) continue;
@@ -2310,7 +2389,16 @@ export async function apiScrape(
     participants.sort((a, b) => a.name.localeCompare(b.name));
 
     const userId = getCurrentUserUuid();
-    return { messages, conversationId, userId, userRegion, ic3Token: messagingAuthToken, participants, memberCount, partialNetwork: lastFetchTruncatedNetwork };
+    return {
+      messages,
+      conversationId,
+      userId,
+      userRegion,
+      ic3Token: messagingAuthToken,
+      participants,
+      memberCount,
+      partialNetwork: lastFetchTruncatedNetwork,
+    };
   } catch (err: any) {
     // Re-throw an abort so the caller's try/catch can branch on cancellation
     // instead of treating it as a normal API failure (and triggering DOM

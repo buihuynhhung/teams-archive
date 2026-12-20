@@ -12,6 +12,8 @@
 ![Chrome MV3](https://img.shields.io/badge/Chrome-MV3-4285F4?logo=googlechrome&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
 ![Built with WXT](https://img.shields.io/badge/built%20with-WXT-67D55E)
+[![Tested with Vitest](https://img.shields.io/badge/tested%20with-Vitest-6E9F18?logo=vitest&logoColor=white)](tests/)
+[![Code style: Prettier](https://img.shields.io/badge/code%20style-Prettier-F7B93E?logo=prettier&logoColor=black)](https://prettier.io)
 
 **English** · [Tiếng Việt](README.vi.md)
 
@@ -113,6 +115,9 @@ Full policy: [buihuynhhung.github.io/teams-archive/privacy.html](https://buihuyn
 pnpm dev     # watch mode, output in .output/chrome-mv3
 pnpm build   # production build
 pnpm zip     # package for the Chrome Web Store
+pnpm test    # unit tests (Vitest)
+pnpm lint    # ESLint
+pnpm format  # Prettier
 ```
 
 Load `.output/chrome-mv3` as an unpacked extension. WXT does not launch Chrome on its own (`runner.disabled`).

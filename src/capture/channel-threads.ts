@@ -136,7 +136,9 @@ async function fetchIc3RepliesForRoot(
       const asRecord = data as { messages?: TeamsApiMessage[]; id?: string };
       const raw: TeamsApiMessage[] = Array.isArray(asRecord.messages)
         ? asRecord.messages
-        : (asRecord.id ? [asRecord as TeamsApiMessage] : []);
+        : asRecord.id
+          ? [asRecord as TeamsApiMessage]
+          : [];
       if (raw.length === 0) continue;
       const converted = convertApiMessages(raw as TeamsApiMessage[], scrapeOpts);
       return converted
@@ -144,12 +146,14 @@ async function fetchIc3RepliesForRoot(
         .map(m => ({
           ...m,
           threadId: root.id,
-          replyTo: m.replyTo?.id ? m.replyTo : {
-            id: root.id,
-            author: root.author || '',
-            timestamp: root.timestamp || '',
-            text: (root.text || root.subject || '').slice(0, 240),
-          },
+          replyTo: m.replyTo?.id
+            ? m.replyTo
+            : {
+                id: root.id,
+                author: root.author || '',
+                timestamp: root.timestamp || '',
+                text: (root.text || root.subject || '').slice(0, 240),
+              },
         }));
     } catch {
       continue;
@@ -168,7 +172,11 @@ export async function loadChannelMessages(opts: {
 }): Promise<{ messages: ExportMessage[]; source: 'graph' | 'ic3'; teamId?: string | null }> {
   const teamId = await readTeamId(opts.conversationId);
   let parentMap = new Map<string, string>();
-  try { parentMap = await readReplychainParentMap(opts.conversationId); } catch { /* optional */ }
+  try {
+    parentMap = await readReplychainParentMap(opts.conversationId);
+  } catch {
+    /* optional */
+  }
 
   if (teamId) {
     const graph = await fetchChannelMessagesWithReplies({
@@ -199,14 +207,17 @@ export async function loadChannelMessages(opts: {
       opts.startAtISO,
     );
   }
-  const converted = applyParentMap(stampFromRaw(
-    convertApiMessages(
+  const converted = applyParentMap(
+    stampFromRaw(
+      convertApiMessages(
+        ic3Raw || [],
+        { includeReplies: true, includeReactions: true, includeSystem: true, startAtISO: opts.startAtISO },
+        opts.userId,
+      ),
       ic3Raw || [],
-      { includeReplies: true, includeReactions: true, includeSystem: true, startAtISO: opts.startAtISO },
-      opts.userId,
     ),
-    ic3Raw || [],
-  ), parentMap);
+    parentMap,
+  );
 
   if (config && converted.length) {
     const roots = converted.filter(m => m.id && (!m.replyTo?.id || m.replyTo.id === m.id));

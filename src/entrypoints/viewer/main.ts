@@ -8,11 +8,14 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const APP_VERSION = chrome.runtime.getManifest().version;
 
 function escapeHtml(s: string): string {
-  return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+  return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
 
 function highlight(text: string, q: string): string {
-  const tokens = q.toLowerCase().split(/\s+/).filter(t => t.length >= 2);
+  const tokens = q
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(t => t.length >= 2);
   let out = escapeHtml(text || '');
   for (const t of tokens) {
     const re = new RegExp(`(${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
@@ -46,15 +49,22 @@ function dayKey(ms: number): string {
 }
 
 function fmtDay(ms: number): string {
-  return new Date(ms).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  return new Date(ms).toLocaleDateString(undefined, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
 }
 
 function filesLine(m: ArchivedMessage): string {
   if (!m.attachments.length) return '';
-  return `<div class="files">${m.attachments.map(a => {
-    const label = escapeHtml(a.label);
-    return a.href ? `<a href="${escapeHtml(a.href)}" target="_blank" rel="noreferrer">${label}</a>` : label;
-  }).join(' · ')}</div>`;
+  return `<div class="files">${m.attachments
+    .map(a => {
+      const label = escapeHtml(a.label);
+      return a.href ? `<a href="${escapeHtml(a.href)}" target="_blank" rel="noreferrer">${label}</a>` : label;
+    })
+    .join(' · ')}</div>`;
 }
 
 function bodyHtml(m: ArchivedMessage, q: string): string {
@@ -76,10 +86,11 @@ const replyHtmlCache = new Map<string, string>();
 
 function renderConvList() {
   const filter = ($('convFilter') as HTMLInputElement).value.trim().toLowerCase();
-  const rows = conversations.filter(c =>
-    !filter || `${c.name} ${c.kind}`.toLowerCase().includes(filter),
-  );
-  $('convList').innerHTML = rows.map(c => `
+  const rows = conversations.filter(c => !filter || `${c.name} ${c.kind}`.toLowerCase().includes(filter));
+  $('convList').innerHTML =
+    rows
+      .map(
+        c => `
     <div class="conv${c.id === selectedId ? ' active' : ''}" data-id="${escapeHtml(c.id)}">
       <div class="avatar">${escapeHtml(initials(c.name))}</div>
       <div>
@@ -87,7 +98,9 @@ function renderConvList() {
         <div class="meta">${c.messageCount} tin</div>
       </div>
     </div>
-  `).join('') || `<div class="empty-pane">Chưa có hội thoại trong kho.</div>`;
+  `,
+      )
+      .join('') || `<div class="empty-pane">Chưa có hội thoại trong kho.</div>`;
 }
 
 function renderChat(messages: ArchivedMessage[]) {
@@ -116,13 +129,17 @@ function renderChat(messages: ArchivedMessage[]) {
 }
 
 function repliesMarkup(replies: ArchivedMessage[]): string {
-  return replies.map(r => `
+  return replies
+    .map(
+      r => `
     <div class="reply${matchIds.has(r.id) ? ' is-match' : ''}" id="${escapeHtml(r.id)}">
       <span class="who">${escapeHtml(r.author)}</span>
       <span class="when">${escapeHtml(fmtTime(r.timestamp))}</span>
       ${bodyHtml(r, query)}
     </div>
-  `).join('');
+  `,
+    )
+    .join('');
 }
 
 function renderChannel(threads: ChannelThread[]) {
@@ -154,10 +171,11 @@ function renderChannel(threads: ChannelThread[]) {
     `);
   }
   const nested = threads.reduce((n, t) => n + t.replies.length, 0);
-  const hint = nested === 0
-    ? `<div class="empty-pane">Chưa gom được reply vào thread. Hãy để tab Teams web mở, reload extension, rồi chọn lại channel này (hoặc lưu lại channel từ Side Panel).</div>`
-    : '';
-  pane.innerHTML = (hint + parts.join('')) || `<div class="empty-pane">Channel trống.</div>`;
+  const hint =
+    nested === 0
+      ? `<div class="empty-pane">Chưa gom được reply vào thread. Hãy để tab Teams web mở, reload extension, rồi chọn lại channel này (hoặc lưu lại channel từ Side Panel).</div>`
+      : '';
+  pane.innerHTML = hint + parts.join('') || `<div class="empty-pane">Channel trống.</div>`;
 }
 
 function isChannelConv(id: string | null): boolean {
@@ -200,13 +218,17 @@ async function openConversation(id: string, scrollToId?: string) {
     if (nested === 0) {
       enriched.add(id);
       try {
-        const res = await chrome.runtime.sendMessage({ type: 'ENRICH_CHANNEL_THREADS', conversationId: id }) as { patched?: number };
+        const res = (await chrome.runtime.sendMessage({ type: 'ENRICH_CHANNEL_THREADS', conversationId: id })) as {
+          patched?: number;
+        };
         if (res?.patched) {
           loaded = await exportMessages(id);
           loadedFor = id;
           clustered = clusterChannelThreads(loaded);
         }
-      } catch { /* Teams tab not open */ }
+      } catch {
+        /* Teams tab not open */
+      }
     }
   }
   const replyN = clustered?.reduce((n, t) => n + t.replies.length, 0) ?? 0;
@@ -221,7 +243,9 @@ async function openConversation(id: string, scrollToId?: string) {
       const thread = clustered.find(t => t.root.id === scrollToId || t.replies.some(r => r.id === scrollToId));
       if (thread) {
         expanded.add(thread.root.messageId);
-        const box = document.querySelector(`.replies[data-thread="${CSS.escape(thread.root.messageId)}"]`) as HTMLElement | null;
+        const box = document.querySelector(
+          `.replies[data-thread="${CSS.escape(thread.root.messageId)}"]`,
+        ) as HTMLElement | null;
         if (box) {
           if (!box.childElementCount) box.innerHTML = repliesMarkup(thread.replies);
           box.hidden = false;
@@ -252,17 +276,19 @@ function renderSearchResults(
     pane.innerHTML = `<div class="empty-pane">Không có kết quả.</div>`;
     return;
   }
-  pane.innerHTML = threads.map(t => {
-    const m = t.hits[0]?.message || t.root;
-    if (!m) return '';
-    const snippet = (t.hits[0]?.message.text || m.text || '').slice(0, 280);
-    return `<div class="result" data-conv="${escapeHtml(m.conversationId)}" data-msg="${escapeHtml(m.id)}" data-thread="${escapeHtml(m.threadId || m.replyToId || m.messageId)}">
+  pane.innerHTML = threads
+    .map(t => {
+      const m = t.hits[0]?.message || t.root;
+      if (!m) return '';
+      const snippet = (t.hits[0]?.message.text || m.text || '').slice(0, 280);
+      return `<div class="result" data-conv="${escapeHtml(m.conversationId)}" data-msg="${escapeHtml(m.id)}" data-thread="${escapeHtml(m.threadId || m.replyToId || m.messageId)}">
       <div class="where">${escapeHtml(m.conversationName)} · ${kindLabel(m.kind)}</div>
       <div class="who">${escapeHtml(m.author)} <span class="when">${escapeHtml(fmtTime(m.timestamp))}</span></div>
       ${m.subject ? `<div class="subject">${highlight(m.subject, query)}</div>` : ''}
       <div class="body">${highlight(snippet, query)}</div>
     </div>`;
-  }).join('');
+    })
+    .join('');
 }
 
 async function runSearch() {

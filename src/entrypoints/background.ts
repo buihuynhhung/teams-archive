@@ -19,10 +19,13 @@ import { isTeamsUrl } from '../utils/teams-urls';
 
 type RuntimeMsg = { type?: string } & Record<string, unknown>;
 
-const pendingScrapes = new Map<string, {
-  resolve: (r: ScrapeResult & { kind?: ConversationKind }) => void;
-  reject: (e: Error) => void;
-}>();
+const pendingScrapes = new Map<
+  string,
+  {
+    resolve: (r: ScrapeResult & { kind?: ConversationKind }) => void;
+    reject: (e: Error) => void;
+  }
+>();
 
 let ingestAbort: AbortController | null = null;
 let lastProgress: IngestProgress = { phase: 'idle' };
@@ -31,12 +34,14 @@ function broadcast(progress: IngestProgress) {
   lastProgress = progress;
   try {
     void chrome.runtime.sendMessage({ type: 'INGEST_PROGRESS', payload: progress });
-  } catch { /* side panel may be closed */ }
+  } catch {
+    /* side panel may be closed */
+  }
 }
 
 function sendMessageToTab<T = unknown>(tabId: number, msg: unknown): Promise<T> {
   return new Promise((resolve, reject) => {
-    chrome.tabs.sendMessage(tabId, msg as never, { frameId: 0 }, (resp) => {
+    chrome.tabs.sendMessage(tabId, msg as never, { frameId: 0 }, resp => {
       const err = chrome.runtime.lastError;
       if (err) reject(new Error(err.message));
       else resolve(resp as T);
@@ -55,26 +60,33 @@ async function ensureContentScript(tabId: number) {
   try {
     const pong = await sendMessageToTab<{ ok?: boolean }>(tabId, { type: 'PING' });
     if (pong?.ok) return;
-  } catch { /* inject */ }
+  } catch {
+    /* inject */
+  }
   try {
     await chrome.scripting.executeScript({
       target: { tabId, allFrames: true },
       files: ['content-scripts/content.js'],
     });
   } catch (e) {
-    throw new Error(`Không gắn được content script: ${(e as Error).message || String(e)}`);
+    throw new Error(`Không gắn được content script: ${(e as Error).message || String(e)}`, { cause: e });
   }
   for (let i = 0; i < 8; i++) {
     await new Promise(r => setTimeout(r, 80));
     try {
       const pong = await sendMessageToTab<{ ok?: boolean }>(tabId, { type: 'PING' });
       if (pong?.ok) return;
-    } catch { /* retry */ }
+    } catch {
+      /* retry */
+    }
   }
   throw new Error('Content script không phản hồi. Tải lại tab Teams rồi thử lại.');
 }
 
-async function requestScrape(tabId: number, options: Record<string, unknown>): Promise<ScrapeResult & { kind?: ConversationKind }> {
+async function requestScrape(
+  tabId: number,
+  options: Record<string, unknown>,
+): Promise<ScrapeResult & { kind?: ConversationKind }> {
   const requestId = `${tabId}-${Date.now()}`;
   let streamResolve!: (r: ScrapeResult & { kind?: ConversationKind }) => void;
   let streamReject!: (e: Error) => void;
@@ -82,7 +94,9 @@ async function requestScrape(tabId: number, options: Record<string, unknown>): P
     streamResolve = resolve;
     streamReject = reject;
   });
-  streamPromise.catch(() => { /* noop until awaited */ });
+  streamPromise.catch(() => {
+    /* noop until awaited */
+  });
   pendingScrapes.set(requestId, { resolve: streamResolve, reject: streamReject });
 
   try {
@@ -141,10 +155,8 @@ async function ingestOne(
     includeSystem: true,
   });
 
-  const kind: ConversationKind = result.kind
-    || (result.meta as { kind?: ConversationKind } | undefined)?.kind
-    || conv.kind
-    || 'chat';
+  const kind: ConversationKind =
+    result.kind || (result.meta as { kind?: ConversationKind } | undefined)?.kind || conv.kind || 'chat';
   const title = (result.meta?.title as string) || conv.title;
   const records = (result.messages || [])
     .map(m => toArchivedMessage(m, { id: conv.id, name: title, kind }))
@@ -174,12 +186,14 @@ async function ingestOne(
   return { saved: records.length, total: messageCount };
 }
 
-async function handleIngest(payload: {
-  conversationIds?: string[];
-  current?: boolean;
-  incremental?: boolean;
-}) {
-  if (ingestAbort && lastProgress.phase !== 'idle' && lastProgress.phase !== 'complete' && lastProgress.phase !== 'error' && lastProgress.phase !== 'cancelled') {
+async function handleIngest(payload: { conversationIds?: string[]; current?: boolean; incremental?: boolean }) {
+  if (
+    ingestAbort &&
+    lastProgress.phase !== 'idle' &&
+    lastProgress.phase !== 'complete' &&
+    lastProgress.phase !== 'error' &&
+    lastProgress.phase !== 'cancelled'
+  ) {
     throw new Error('Đang có lần lưu khác chạy.');
   }
   ingestAbort = new AbortController();
@@ -262,32 +276,37 @@ export default defineBackground(() => {
     const messages: ExportMessage[] = [];
     let meta: ExportMeta = {};
     let kind: ConversationKind | undefined;
-    const safety = setTimeout(() => {
-      if (pendingScrapes.has(requestId)) {
-        pendingScrapes.delete(requestId);
-        pending.reject(new Error('Luồng scrape bị ngắt.'));
-      }
-    }, 10 * 60 * 1000);
-
-    port.onMessage.addListener((msg: { type?: string; messages?: ExportMessage[]; meta?: ExportMeta; error?: string }) => {
-      if (msg.type === 'meta') {
-        meta = msg.meta || {};
-        kind = (msg.meta as { kind?: ConversationKind } | undefined)?.kind;
-      } else if (msg.type === 'messages' && Array.isArray(msg.messages)) {
-        messages.push(...msg.messages);
-        if (lastProgress.phase === 'scrape') {
-          broadcast({ ...lastProgress, messagesSoFar: messages.length });
+    const safety = setTimeout(
+      () => {
+        if (pendingScrapes.has(requestId)) {
+          pendingScrapes.delete(requestId);
+          pending.reject(new Error('Luồng scrape bị ngắt.'));
         }
-      } else if (msg.type === 'done') {
-        clearTimeout(safety);
-        pendingScrapes.delete(requestId);
-        pending.resolve({ messages, meta, kind });
-      } else if (msg.type === 'error') {
-        clearTimeout(safety);
-        pendingScrapes.delete(requestId);
-        pending.reject(new Error(msg.error || 'Scrape error'));
-      }
-    });
+      },
+      10 * 60 * 1000,
+    );
+
+    port.onMessage.addListener(
+      (msg: { type?: string; messages?: ExportMessage[]; meta?: ExportMeta; error?: string }) => {
+        if (msg.type === 'meta') {
+          meta = msg.meta || {};
+          kind = (msg.meta as { kind?: ConversationKind } | undefined)?.kind;
+        } else if (msg.type === 'messages' && Array.isArray(msg.messages)) {
+          messages.push(...msg.messages);
+          if (lastProgress.phase === 'scrape') {
+            broadcast({ ...lastProgress, messagesSoFar: messages.length });
+          }
+        } else if (msg.type === 'done') {
+          clearTimeout(safety);
+          pendingScrapes.delete(requestId);
+          pending.resolve({ messages, meta, kind });
+        } else if (msg.type === 'error') {
+          clearTimeout(safety);
+          pendingScrapes.delete(requestId);
+          pending.reject(new Error(msg.error || 'Scrape error'));
+        }
+      },
+    );
     port.onDisconnect.addListener(() => {
       if (pendingScrapes.has(requestId)) {
         clearTimeout(safety);
@@ -340,7 +359,7 @@ export default defineBackground(() => {
 
     if (msg.type === 'INGEST') {
       handleIngest({
-        conversationIds: Array.isArray(msg.conversationIds) ? msg.conversationIds as string[] : undefined,
+        conversationIds: Array.isArray(msg.conversationIds) ? (msg.conversationIds as string[]) : undefined,
         current: msg.current === true,
         incremental: msg.incremental !== false,
       }).then(sendResponse);
@@ -356,10 +375,12 @@ export default defineBackground(() => {
         }
         const tab = await findTeamsTab();
         await ensureContentScript(tab.id!);
-        const resp = await sendMessageToTab<{ ok?: boolean; parents?: Record<string, string>; count?: number; error?: string }>(
-          tab.id!,
-          { type: 'GET_THREAD_PARENTS', conversationId },
-        );
+        const resp = await sendMessageToTab<{
+          ok?: boolean;
+          parents?: Record<string, string>;
+          count?: number;
+          error?: string;
+        }>(tab.id!, { type: 'GET_THREAD_PARENTS', conversationId });
         const parents = resp?.parents || {};
         const rows = await exportMessages(conversationId);
         const patched = [];
@@ -393,20 +414,26 @@ export default defineBackground(() => {
       ingestAbort?.abort();
       findTeamsTab()
         .then(tab => sendMessageToTab(tab.id!, { type: 'STOP_SCRAPE' }))
-        .catch(() => { /* ignore */ });
+        .catch(() => {
+          /* ignore */
+        });
       sendResponse({ ok: true });
       return;
     }
 
     if (msg.type === 'SEARCH') {
-      searchArchive((msg.query || {}) as SearchQuery).then(sendResponse).catch(e => sendResponse({ error: (e as Error).message }));
+      searchArchive((msg.query || {}) as SearchQuery)
+        .then(sendResponse)
+        .catch(e => sendResponse({ error: (e as Error).message }));
       return true;
     }
 
     if (msg.type === 'LIST_ARCHIVE') {
-      Promise.all([listConversations(), stats()]).then(([conversations, s]) => {
-        sendResponse({ ok: true, conversations, stats: s });
-      }).catch(e => sendResponse({ ok: false, error: (e as Error).message }));
+      Promise.all([listConversations(), stats()])
+        .then(([conversations, s]) => {
+          sendResponse({ ok: true, conversations, stats: s });
+        })
+        .catch(e => sendResponse({ ok: false, error: (e as Error).message }));
       return true;
     }
 
@@ -416,12 +443,16 @@ export default defineBackground(() => {
         sendResponse({ ok: false, error: 'Thiếu conversationId' });
         return;
       }
-      deleteConversation(id).then(() => sendResponse({ ok: true })).catch(e => sendResponse({ ok: false, error: (e as Error).message }));
+      deleteConversation(id)
+        .then(() => sendResponse({ ok: true }))
+        .catch(e => sendResponse({ ok: false, error: (e as Error).message }));
       return true;
     }
 
     if (msg.type === 'CLEAR_ARCHIVE') {
-      clearAll().then(() => sendResponse({ ok: true })).catch(e => sendResponse({ ok: false, error: (e as Error).message }));
+      clearAll()
+        .then(() => sendResponse({ ok: true }))
+        .catch(e => sendResponse({ ok: false, error: (e as Error).message }));
       return true;
     }
 
