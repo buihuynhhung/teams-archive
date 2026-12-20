@@ -1,0 +1,53 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please do not paste private chat content, names or tokens.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Extension version
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: chrome
+    attributes:
+      label: Chrome version and OS
+      placeholder: "Chrome 131, Windows 11"
+  - type: dropdown
+    id: teams
+    attributes:
+      label: Teams host
+      options:
+        - teams.microsoft.com
+        - teams.cloud.microsoft
+        - teams.live.com (Teams Free)
+        - teams.microsoft.us (GCC)
+        - Other
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Conversation type
+      multiple: true
+      options:
+        - 1:1 chat
+        - Group chat
+        - Meeting chat
+        - Channel
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console errors
+      description: From the side panel or the Teams tab DevTools console. Remove anything private.
+      render: text

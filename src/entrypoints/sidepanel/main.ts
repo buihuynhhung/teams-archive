@@ -249,7 +249,7 @@ async function downloadExport(conversationId?: string) {
       showExportProgress(label, pct);
     });
     showExportProgress('Đang lưu file…', 98);
-    blob = new Blob([bytes], { type: 'application/pdf' });
+    blob = new Blob([new Uint8Array(bytes)], { type: 'application/pdf' });
   } else {
     const rows = await exportMessages(conversationId);
     count = rows.length;

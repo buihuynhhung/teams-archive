@@ -6,12 +6,16 @@
 
 **Giữ lại hội thoại Microsoft Teams. Tìm lại bất cứ lúc nào, ngay trên máy của bạn.**
 
+[![Chrome Web Store](https://img.shields.io/chrome-web-store/v/ohommobhipidoobgjdegehjjjeacpogi?label=Chrome%20Web%20Store&logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/teams-archive/ohommobhipidoobgjdegehjjjeacpogi)
+[![CI](https://github.com/buihuynhhung/teams-archive/actions/workflows/ci.yml/badge.svg)](https://github.com/buihuynhhung/teams-archive/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Chrome MV3](https://img.shields.io/badge/Chrome-MV3-4285F4?logo=googlechrome&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
 ![Built with WXT](https://img.shields.io/badge/built%20with-WXT-67D55E)
 
 [English](README.md) · **Tiếng Việt**
+
+<a href="https://chromewebstore.google.com/detail/teams-archive/ohommobhipidoobgjdegehjjjeacpogi"><b>⬇️ Cài từ Chrome Web Store</b></a>
 
 </div>
 
@@ -44,6 +48,18 @@ Tab Teams web ──(session của bạn)──▶ Teams Archive ──▶ Index
 ```
 
 ## Bắt đầu
+
+### Từ Chrome Web Store (khuyên dùng)
+
+1. Cài [Teams Archive](https://chromewebstore.google.com/detail/teams-archive/ohommobhipidoobgjdegehjjjeacpogi).
+2. Mở [Teams trên web](https://teams.microsoft.com) và đăng nhập.
+3. Bấm icon Teams Archive. Side Panel mở cạnh Teams.
+
+### Từ file zip trong Release
+
+Tải file zip mới nhất ở [Releases](https://github.com/buihuynhhung/teams-archive/releases), giải nén, rồi **Load unpacked** thư mục đó trong `chrome://extensions` (bật Developer mode).
+
+### Từ source
 
 **Yêu cầu:** Chrome 116+, Node.js 22+, [pnpm](https://pnpm.io).
 
@@ -107,6 +123,10 @@ src/
 ├── archive/       lưu IndexedDB, chuẩn hóa, xuất PDF
 └── search/        tìm kiếm local
 ```
+
+## Đóng góp
+
+Mọi báo lỗi và pull request đều được hoan nghênh. Xem [CONTRIBUTING.md](CONTRIBUTING.md) (tiếng Anh), và báo lỗ hổng bảo mật một cách riêng tư theo [SECURITY.md](SECURITY.md). Lịch sử thay đổi ở [CHANGELOG.md](CHANGELOG.md).
 
 ## Ghi công và giấy phép
 

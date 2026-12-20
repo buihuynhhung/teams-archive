@@ -5,6 +5,7 @@ import type { ArchivedConversation, ArchivedMessage } from '../../types/archive'
 import type { ConversationKind } from '../../types/shared';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const APP_VERSION = chrome.runtime.getManifest().version;
 
 function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
@@ -211,8 +212,8 @@ async function openConversation(id: string, scrollToId?: string) {
   const replyN = clustered?.reduce((n, t) => n + t.replies.length, 0) ?? 0;
   const postN = clustered?.length ?? loaded.length;
   $('subtitle').textContent = isChannelConv(id)
-    ? `${postN} bài viết · ${replyN} trả lời đã gom vào thread · bản 0.1.4`
-    : `${conv?.messageCount ?? 0} tin · ${kindLabel(conv?.kind || 'chat')} · bản 0.1.4`;
+    ? `${postN} bài viết · ${replyN} trả lời đã gom vào thread · bản ${APP_VERSION}`
+    : `${conv?.messageCount ?? 0} tin · ${kindLabel(conv?.kind || 'chat')} · bản ${APP_VERSION}`;
   renderPane();
   if (scrollToId) {
     const msg = loaded.find(m => m.id === scrollToId);
@@ -339,6 +340,7 @@ $('pane').addEventListener('click', e => {
 });
 
 async function boot() {
+  $('subtitle').textContent = `Kho local trên máy này · bản ${APP_VERSION}`;
   conversations = await listConversations();
   renderConvList();
   const params = new URLSearchParams(location.search);

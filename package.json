@@ -1,6 +1,6 @@
 {
   "name": "teams-archive",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Chrome extension: lưu chat và channel Microsoft Teams trên máy để tìm lại sau",
   "license": "MIT",
   "private": true,
@@ -8,7 +8,8 @@
   "scripts": {
     "dev": "wxt",
     "build": "wxt build",
-    "zip": "wxt zip"
+    "zip": "wxt zip",
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@types/chrome": "^0.0.287",
