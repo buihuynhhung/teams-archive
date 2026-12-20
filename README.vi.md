@@ -1,56 +1,117 @@
+<div align="center">
+
+<img src="store/assets/icon-128.png" alt="Teams Archive" width="96" height="96" />
+
 # Teams Archive
 
-[English](README.md) | **Tiếng Việt**
+**Giữ lại hội thoại Microsoft Teams. Tìm lại bất cứ lúc nào, ngay trên máy của bạn.**
 
-Chrome extension lưu **chat** và **channel** Microsoft Teams trên máy, rồi tìm lại sau.
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Chrome MV3](https://img.shields.io/badge/Chrome-MV3-4285F4?logo=googlechrome&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
+![Built with WXT](https://img.shields.io/badge/built%20with-WXT-67D55E)
 
-Dữ liệu không gửi lên server của extension. Bạn vẫn phải tuân thủ policy công ty và Microsoft khi lưu hội thoại.
+[English](README.md) · **Tiếng Việt**
 
-## Cài (unpacked)
+</div>
 
-1. Cần Node 22+ và pnpm.
-2. Trong thư mục này:
+---
 
-```powershell
+Teams Archive là tiện ích Chrome lưu chat và channel Microsoft Teams (bản web) vào kho local ngay trong trình duyệt. Bạn xem lại bằng giao diện giống Teams, tìm trong toàn bộ kho, và xuất backup ra JSONL hoặc PDF. Dữ liệu không rời khỏi máy.
+
+<p align="center">
+  <img src="store/assets/screenshot-viewer-1280x800.png" alt="Trang tìm kiếm với danh sách hội thoại và tin nhắn theo thread" width="760" />
+</p>
+
+## Điểm nổi bật
+
+- 🔒 **Riêng tư.** Dữ liệu nằm trong Chrome profile của bạn. Không backend, không analytics, không tải code từ xa.
+- 💬 **Chat và channel.** Chat 1:1, chat nhóm, chat cuộc họp và channel của team, kèm người gửi, thời gian, tiêu đề, mention và link file đính kèm.
+- 🧵 **Thread đầy đủ.** Post trong channel được lưu cùng reply và hiển thị theo thread.
+- ⚡ **Sync incremental.** Lần lưu sau chỉ lấy tin mới, lưu hàng loạt có nghỉ giữa các request để tránh bị giới hạn.
+- 🔎 **Tìm kiếm local.** Tìm theo nội dung, người gửi, tiêu đề và tên file. Kết quả channel gom theo thread.
+- 📦 **Backup của bạn.** Xuất một hội thoại hoặc cả kho ra JSONL, hoặc PDF dễ đọc.
+
+## Cách hoạt động
+
+Extension chạy dưới danh nghĩa của bạn, trong tab Teams bạn đã đăng nhập. Nó chỉ đọc những hội thoại bạn vốn xem được, qua Chat Service và Graph của Microsoft, rồi lưu vào IndexedDB của extension trên máy này.
+
+```
+Tab Teams web ──(session của bạn)──▶ Teams Archive ──▶ IndexedDB (Chrome profile này)
+                                           │
+                                           ├──▶ Trang tìm kiếm
+                                           └──▶ Xuất JSONL / PDF (tải về máy)
+```
+
+## Bắt đầu
+
+**Yêu cầu:** Chrome 116+, Node.js 22+, [pnpm](https://pnpm.io).
+
+```bash
+git clone https://github.com/buihuynhhung/teams-archive.git
+cd teams-archive
 pnpm install
 pnpm build
 ```
 
-3. Chrome → `chrome://extensions` → Developer mode → Load unpacked → chọn `.output/chrome-mv3`.
-4. Mở [Teams trên web](https://teams.microsoft.com) và đăng nhập.
-5. Bấm icon extension. Side Panel mở bên phải.
+1. Mở `chrome://extensions`, bật **Developer mode**.
+2. Bấm **Load unpacked**, chọn thư mục `.output/chrome-mv3`.
+3. Mở [Teams trên web](https://teams.microsoft.com) và đăng nhập.
+4. Bấm icon Teams Archive. Side Panel mở cạnh Teams.
 
-## Dùng
+## Sử dụng
 
-1. Tab **Kho**: làm mới danh sách, chọn chat/channel, hoặc **Lưu hội thoại đang mở**.
-2. **Mở trang tìm kiếm** — tab full-page kiểu Teams (cột hội thoại + khung tin, channel hiện thread/reply).
-3. Lần sau bật “Chỉ lấy tin mới hơn lần lưu trước” để sync incremental.
-4. Tab **Sao lưu**: xuất JSONL hoặc PDF (channel PDF gom reply vào từng thread).
+<img src="store/assets/screenshot-sidepanel-1280x800.png" alt="Side Panel với danh sách hội thoại" width="420" align="right" />
 
-## P1 (channel threads)
+1. Tab **Kho**: bấm **Làm mới danh sách Teams**, tích các chat/channel cần lưu, rồi **Lưu các mục đã chọn**. Hoặc bấm **Lưu hội thoại đang mở**.
+2. Giữ bật **Chỉ lấy tin mới hơn lần lưu trước** để sync incremental.
+3. Bấm **Mở trang tìm kiếm** để xem và tìm trong kho ở trang full-page.
+4. Tab **Sao lưu**: xuất JSONL hoặc PDF, cho một hội thoại hoặc cả kho.
 
-- Channel: lấy **post gốc + reply trong thread** (Graph `$expand=replies`, fallback Chat Service).
-- Incremental: lần sau lấy thread mới/cập nhật hơn cursor (Graph sort theo lastModified của cả chain). Queue nhiều hội thoại có nghỉ 250ms để tránh 429.
-- Tab Tìm kiếm: kết quả channel gom theo thread (root + reply khớp, thụt lề).
+<br clear="right" />
 
-Lưu lại channel đã ingest ở P0 thì thread mới có mặt.
+## Quyền riêng tư
+
+- Không gửi dữ liệu cho nhà phát triển hay bên thứ ba.
+- File xuất là file thường, tải về máy bạn.
+- Có thể xóa toàn bộ kho local ở tab Sao lưu bất cứ lúc nào.
+
+Chính sách đầy đủ: [buihuynhhung.github.io/teams-archive/privacy.html](https://buihuynhhung.github.io/teams-archive/privacy.html)
+
+> [!IMPORTANT]
+> Bạn tự chịu trách nhiệm tuân thủ quy định của công ty và Microsoft khi lưu hội thoại.
 
 ## Giới hạn
 
-- Chỉ Chrome MV3 (Side Panel).
-- Không nhúng ảnh/file binary; search dùng text + tên file + link.
-- Graph channel replies cần token Graph của session Teams. Nếu 401/403, fallback IC3 (có thể thiếu reply).
-- Teams đổi MSAL / Chat Service / IDB thì capture có thể gãy — cùng rủi ro với repo gốc.
+- Chỉ Chrome (Manifest V3, Side Panel).
+- Không nhúng ảnh/file binary. Tìm kiếm dùng text, tên file và link.
+- Reply trong channel dùng token Graph của session Teams. Nếu Graph trả 401/403, extension chuyển sang Chat Service và có thể thiếu reply.
+- Teams có thể đổi MSAL, Chat Service hay IndexedDB bất cứ lúc nào, làm capture bị gãy.
+- Channel lưu bằng bản đầu tiên cần lưu lại để có thread.
 
 ## Phát triển
 
-```powershell
-pnpm dev
+```bash
+pnpm dev     # watch mode, output ở .output/chrome-mv3
+pnpm build   # build production
+pnpm zip     # đóng gói cho Chrome Web Store
 ```
 
-Load unpacked từ `.output/chrome-mv3`. `wxt` không tự mở Chrome (`runner.disabled`).
+Load `.output/chrome-mv3` dạng unpacked. WXT không tự mở Chrome (`runner.disabled`).
 
-## Quyền riêng tư và giấy phép
+```
+src/
+├── entrypoints/   background, content script, side panel, viewer
+├── capture/       capture thread channel và Graph
+├── content/       Teams API client và chuyển đổi tin nhắn
+├── archive/       lưu IndexedDB, chuẩn hóa, xuất PDF
+└── search/        tìm kiếm local
+```
 
-- Chính sách quyền riêng tư: https://buihuynhhung.github.io/teams-archive/privacy.html
-- MIT, xem [LICENSE](LICENSE). Code capture lấy từ [teams-web-chat-exporter](https://github.com/gediz/teams-web-chat-exporter) (MIT), xem [NOTICE](NOTICE).
+## Ghi công và giấy phép
+
+Phát hành theo [MIT License](LICENSE).
+
+Code capture lấy từ [teams-web-chat-exporter](https://github.com/gediz/teams-web-chat-exporter) của Nazım Gediz Aydındoğmuş (MIT). Xem [NOTICE](NOTICE).
+
+Teams Archive là dự án độc lập, không liên kết hay được Microsoft bảo trợ.

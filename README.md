@@ -1,58 +1,119 @@
+<div align="center">
+
+<img src="store/assets/icon-128.png" alt="Teams Archive" width="96" height="96" />
+
 # Teams Archive
 
-**English** | [Tiếng Việt](README.vi.md)
+**Keep your Microsoft Teams conversations. Search them anytime, right on your own computer.**
 
-A Chrome extension that saves Microsoft Teams **chats** and **channels** on your own computer so you can search them later.
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Chrome MV3](https://img.shields.io/badge/Chrome-MV3-4285F4?logo=googlechrome&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
+![Built with WXT](https://img.shields.io/badge/built%20with-WXT-67D55E)
 
-No data is sent to any server run by the extension. You are still responsible for following your company's and Microsoft's policies when saving conversations.
+**English** · [Tiếng Việt](README.vi.md)
 
-## Install (unpacked)
+</div>
 
-1. You need Node 22+ and pnpm.
-2. In this folder:
+---
 
-```powershell
+Teams Archive is a Chrome extension that saves your Microsoft Teams web chats and channels into a local archive inside your browser. Browse them in a Teams-like viewer, search across everything you have saved, and export backups as JSONL or PDF. Nothing ever leaves your machine.
+
+<p align="center">
+  <img src="store/assets/screenshot-viewer-1280x800.png" alt="Search viewer with conversation list and threaded messages" width="760" />
+</p>
+
+## Highlights
+
+- 🔒 **Private by design.** Data lives in your Chrome profile. No backend, no analytics, no remote code.
+- 💬 **Chats and channels.** 1:1 chats, group chats, meeting chats and team channels, with authors, timestamps, subjects, mentions and attachment links.
+- 🧵 **Real threads.** Channel posts are saved together with their replies and shown as threads.
+- ⚡ **Incremental sync.** Later saves only fetch what is new, and batch saves are paced to stay clear of rate limits.
+- 🔎 **Fast local search.** Search text, authors, subjects and file names. Channel results are grouped by thread.
+- 📦 **Backups you own.** Export one conversation or the whole archive as JSONL, or as a readable PDF.
+
+## How it works
+
+The extension runs as you, inside the Teams tab you are already signed in to. It reads only conversations you can already see, using Microsoft's own Chat Service and Graph endpoints, and stores them in the extension's IndexedDB on this device.
+
+```
+Teams web tab ──(your session)──▶ Teams Archive ──▶ IndexedDB (this Chrome profile)
+                                        │
+                                        ├──▶ Search viewer
+                                        └──▶ JSONL / PDF export (local download)
+```
+
+## Getting started
+
+**Requirements:** Chrome 116+, Node.js 22+, [pnpm](https://pnpm.io).
+
+```bash
+git clone https://github.com/buihuynhhung/teams-archive.git
+cd teams-archive
 pnpm install
 pnpm build
 ```
 
-3. In Chrome, open `chrome://extensions`, turn on Developer mode, click Load unpacked, and pick `.output/chrome-mv3`.
-4. Open [Teams on the web](https://teams.microsoft.com) and sign in.
-5. Click the extension icon. The Side Panel opens on the right.
+1. Open `chrome://extensions` and turn on **Developer mode**.
+2. Click **Load unpacked** and pick the `.output/chrome-mv3` folder.
+3. Open [Teams on the web](https://teams.microsoft.com) and sign in.
+4. Click the Teams Archive icon. The side panel opens next to Teams.
 
 ## Usage
 
-1. **Kho** (Archive) tab: refresh the list, select chats/channels, or click **Lưu hội thoại đang mở** (Save the open conversation).
-2. **Mở trang tìm kiếm** (Open search page) opens a full-page, Teams-like viewer (conversation list plus message pane; channels show threads and replies).
-3. Next time, turn on "Chỉ lấy tin mới hơn lần lưu trước" (Only fetch messages newer than the last save) for incremental sync.
-4. **Sao lưu** (Backup) tab: export JSONL or PDF (channel PDFs group replies under each thread).
+<img src="store/assets/screenshot-sidepanel-1280x800.png" alt="Side panel with conversation list" width="420" align="right" />
 
-The UI is currently in Vietnamese; English labels above are translations.
+The interface is currently in Vietnamese. English translations are in brackets.
 
-## P1 (channel threads)
+1. **Kho** [Archive] tab: click **Làm mới danh sách Teams** [Refresh list], tick the chats and channels you want, then **Lưu các mục đã chọn** [Save selected]. Or just **Lưu hội thoại đang mở** [Save the open conversation].
+2. Keep **Chỉ lấy tin mới hơn lần lưu trước** [Only fetch messages newer than the last save] on for incremental sync.
+3. Click **Mở trang tìm kiếm** [Open search page] to browse and search your archive in a full-page viewer.
+4. **Sao lưu** [Backup] tab: export JSONL or PDF, for one conversation or the whole archive.
 
-- Channels: saves the **root post plus thread replies** (Graph `$expand=replies`, falling back to Chat Service).
-- Incremental: later saves fetch threads that are new or updated since the cursor (Graph sorts by the lastModified time of the whole chain). Queued conversations pause 250 ms between requests to avoid 429s.
-- Search tab: channel results are grouped by thread (root plus matching replies, indented).
+<br clear="right" />
 
-Channels saved under P0 need to be saved again for threads to appear.
+## Privacy
+
+- No data is sent to the developer or any third party.
+- Exports are plain files downloaded to your computer.
+- You can wipe the whole local archive from the Backup tab at any time.
+
+Full policy: [buihuynhhung.github.io/teams-archive/privacy.html](https://buihuynhhung.github.io/teams-archive/privacy.html)
+
+> [!IMPORTANT]
+> You are responsible for following your organization's and Microsoft's policies when saving conversations.
 
 ## Limitations
 
-- Chrome MV3 only (Side Panel).
-- Images and binary files are not embedded; search covers text, file names and links.
-- Graph channel replies need the Graph token from the Teams session. On 401/403 it falls back to IC3 (some replies may be missing).
-- If Teams changes MSAL, Chat Service or IndexedDB, capture may break. The upstream project carries the same risk.
+- Chrome (Manifest V3, Side Panel) only.
+- Images and binary files are not embedded. Search covers text, file names and links.
+- Channel replies use the Graph token from your Teams session. If Graph returns 401/403, the extension falls back to Chat Service, and some replies may be missing.
+- Teams internals (MSAL, Chat Service, IndexedDB) can change without notice and break capture.
+- Channels saved with an early version need to be saved again for their threads to appear.
 
 ## Development
 
-```powershell
-pnpm dev
+```bash
+pnpm dev     # watch mode, output in .output/chrome-mv3
+pnpm build   # production build
+pnpm zip     # package for the Chrome Web Store
 ```
 
-Load unpacked from `.output/chrome-mv3`. `wxt` does not launch Chrome on its own (`runner.disabled`).
+Load `.output/chrome-mv3` as an unpacked extension. WXT does not launch Chrome on its own (`runner.disabled`).
 
-## Privacy and license
+```
+src/
+├── entrypoints/   background, content script, side panel, viewer
+├── capture/       channel threads and Graph capture
+├── content/       Teams API client and message conversion
+├── archive/       IndexedDB storage, normalization, PDF export
+└── search/        local search
+```
 
-- Privacy policy: https://buihuynhhung.github.io/teams-archive/privacy.html
-- MIT, see [LICENSE](LICENSE). Capture code is adapted from [teams-web-chat-exporter](https://github.com/gediz/teams-web-chat-exporter) (MIT), see [NOTICE](NOTICE).
+## Credits and license
+
+Released under the [MIT License](LICENSE).
+
+Capture code is adapted from [teams-web-chat-exporter](https://github.com/gediz/teams-web-chat-exporter) by Nazım Gediz Aydındoğmuş (MIT). See [NOTICE](NOTICE).
+
+Teams Archive is an independent project and is not affiliated with or endorsed by Microsoft.
