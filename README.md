@@ -6,12 +6,16 @@
 
 **Keep your Microsoft Teams conversations. Search them anytime, right on your own computer.**
 
+[![Chrome Web Store](https://img.shields.io/chrome-web-store/v/ohommobhipidoobgjdegehjjjeacpogi?label=Chrome%20Web%20Store&logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/teams-archive/ohommobhipidoobgjdegehjjjeacpogi)
+[![CI](https://github.com/buihuynhhung/teams-archive/actions/workflows/ci.yml/badge.svg)](https://github.com/buihuynhhung/teams-archive/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Chrome MV3](https://img.shields.io/badge/Chrome-MV3-4285F4?logo=googlechrome&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
 ![Built with WXT](https://img.shields.io/badge/built%20with-WXT-67D55E)
 
 **English** · [Tiếng Việt](README.vi.md)
+
+<a href="https://chromewebstore.google.com/detail/teams-archive/ohommobhipidoobgjdegehjjjeacpogi"><b>⬇️ Install from the Chrome Web Store</b></a>
 
 </div>
 
@@ -44,6 +48,18 @@ Teams web tab ──(your session)──▶ Teams Archive ──▶ IndexedDB (t
 ```
 
 ## Getting started
+
+### From the Chrome Web Store (recommended)
+
+1. Install [Teams Archive](https://chromewebstore.google.com/detail/teams-archive/ohommobhipidoobgjdegehjjjeacpogi).
+2. Open [Teams on the web](https://teams.microsoft.com) and sign in.
+3. Click the Teams Archive icon. The side panel opens next to Teams.
+
+### From a release zip
+
+Download the latest zip from [Releases](https://github.com/buihuynhhung/teams-archive/releases), unzip it, then load the folder with **Load unpacked** in `chrome://extensions` (Developer mode on).
+
+### From source
 
 **Requirements:** Chrome 116+, Node.js 22+, [pnpm](https://pnpm.io).
 
@@ -109,6 +125,10 @@ src/
 ├── archive/       IndexedDB storage, normalization, PDF export
 └── search/        local search
 ```
+
+## Contributing
+
+Bug reports and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md), and report security issues privately as described in [SECURITY.md](SECURITY.md). Release notes are in [CHANGELOG.md](CHANGELOG.md).
 
 ## Credits and license
 

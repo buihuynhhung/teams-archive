@@ -105,7 +105,7 @@ function ensure(ctx: DrawCtx, title: string, need: number) {
   }
 }
 
-function drawLines(ctx: DrawCtx, title: string, lines: string[], size: number, font: PDFFont, indent: number, color = rgb(0.12, 0.12, 0.14)) {
+function drawLines(ctx: DrawCtx, title: string, lines: string[], size: number, font: PDFFont, indent = 0, color = rgb(0.12, 0.12, 0.14)) {
   const lineH = size + 4;
   const x = MARGIN + indent;
   for (const line of lines) {
