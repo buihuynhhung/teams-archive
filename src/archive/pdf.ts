@@ -86,7 +86,15 @@ type DrawCtx = {
   pageNo: number;
 };
 
-function drawSafe(page: PDFPage, text: string, x: number, y: number, size: number, font: PDFFont, color: ReturnType<typeof rgb>) {
+function drawSafe(
+  page: PDFPage,
+  text: string,
+  x: number,
+  y: number,
+  size: number,
+  font: PDFFont,
+  color: ReturnType<typeof rgb>,
+) {
   const line = sanitizeForFont(text, font, size);
   if (!line || !Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(size)) return;
   page.drawText(line, { x, y, size, font, color });
@@ -106,7 +114,15 @@ function ensure(ctx: DrawCtx, title: string, need: number) {
   }
 }
 
-function drawLines(ctx: DrawCtx, title: string, lines: string[], size: number, font: PDFFont, indent = 0, color = rgb(0.12, 0.12, 0.14)) {
+function drawLines(
+  ctx: DrawCtx,
+  title: string,
+  lines: string[],
+  size: number,
+  font: PDFFont,
+  indent = 0,
+  color = rgb(0.12, 0.12, 0.14),
+) {
   const lineH = size + 4;
   const x = MARGIN + indent;
   for (const line of lines) {
@@ -148,7 +164,10 @@ export type PdfProgress = {
 };
 
 export async function buildArchivePdf(
-  sections: Array<{ conv: ArchivedConversation | { id: string; name: string; kind: string }; messages: ArchivedMessage[] }>,
+  sections: Array<{
+    conv: ArchivedConversation | { id: string; name: string; kind: string };
+    messages: ArchivedMessage[];
+  }>,
   onProgress?: (p: PdfProgress) => void,
 ): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
@@ -164,7 +183,10 @@ export async function buildArchivePdf(
     pageNo: 0,
   };
 
-  const total = Math.max(1, sections.reduce((n, s) => n + s.messages.length, 0));
+  const total = Math.max(
+    1,
+    sections.reduce((n, s) => n + s.messages.length, 0),
+  );
   let done = 0;
   const tick = async () => {
     onProgress?.({ phase: 'layout', done, total });

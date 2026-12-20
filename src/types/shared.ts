@@ -55,11 +55,11 @@ export type ReplyContext = {
 };
 
 export type ForwardContext = {
-  originalAuthor?: string;      // Who wrote the original message
-  originalTimestamp?: string;    // When the original was sent
-  originalMessageId?: string;   // ID of the original message
-  originalThreadId?: string;    // Conversation the original came from
-  originalText?: string;        // Content of the original forwarded message
+  originalAuthor?: string; // Who wrote the original message
+  originalTimestamp?: string; // When the original was sent
+  originalMessageId?: string; // ID of the original message
+  originalThreadId?: string; // Conversation the original came from
+  originalText?: string; // Content of the original forwarded message
 };
 
 /** Aggregated metadata for a meeting recording artifact. */
@@ -67,18 +67,18 @@ export type RecordingDetails = {
   title?: string;
   callId?: string;
   amsDocumentId?: string;
-  thumbnailUrl?: string;        // initially the asyncgw URL; becomes data: URL after fetch
-  playUrl?: string;             // SharePoint share link
-  transcriptUrl?: string;       // asyncgw transcript view (needs Bearer)
-  videoUrl?: string;            // asyncgw video view (needs Bearer)
-  rosterUrl?: string;           // asyncgw rosterevents view (needs Bearer)
-  meetingStart?: string;        // ISO — paired Meeting-started event composetime
-  meetingEnd?: string;          // ISO — paired Meeting-ended event composetime
-  durationSec?: number;         // duration in seconds (from paired meeting-ended <duration>)
-  organizerUpn?: string;        // organizer email (from paired meeting events)
-  meetingType?: string;         // Recurring / Scheduled (from paired meeting events)
-  meetingSubject?: string;      // subject (from paired meeting events)
-  attendees?: string[];         // attendees (from paired meeting-ended event)
+  thumbnailUrl?: string; // initially the asyncgw URL; becomes data: URL after fetch
+  playUrl?: string; // SharePoint share link
+  transcriptUrl?: string; // asyncgw transcript view (needs Bearer)
+  videoUrl?: string; // asyncgw video view (needs Bearer)
+  rosterUrl?: string; // asyncgw rosterevents view (needs Bearer)
+  meetingStart?: string; // ISO — paired Meeting-started event composetime
+  meetingEnd?: string; // ISO — paired Meeting-ended event composetime
+  durationSec?: number; // duration in seconds (from paired meeting-ended <duration>)
+  organizerUpn?: string; // organizer email (from paired meeting events)
+  meetingType?: string; // Recurring / Scheduled (from paired meeting events)
+  meetingSubject?: string; // subject (from paired meeting events)
+  attendees?: string[]; // attendees (from paired meeting-ended event)
 };
 
 // A merged-cell region inside a table. Field names match Handsontable's
@@ -102,9 +102,7 @@ export type TableData = {
 // One block of a message body, kept in original order so text and tables
 // interleave faithfully (a message with several tables and text between them
 // stays readable). Built by src/content/table-model.ts in API mode.
-export type BodyBlock =
-  | { type: 'text'; text: string }
-  | { type: 'table'; table: TableData };
+export type BodyBlock = { type: 'text'; text: string } | { type: 'table'; table: TableData };
 
 export type ExportMessage = {
   id?: string;
@@ -112,16 +110,16 @@ export type ExportMessage = {
   author?: string;
   timestamp?: string;
   text?: string;
-  contentHtml?: string;           // Raw HTML content (API mode only)
-  messageType?: string;           // e.g. "Text", "RichText/Html", "Event/Call"
+  contentHtml?: string; // Raw HTML content (API mode only)
+  messageType?: string; // e.g. "Text", "RichText/Html", "Event/Call"
   edited?: boolean;
   // True for a deleted-for-everyone message kept as a "[message deleted]"
   // tombstone (text is set to the placeholder). Mirrors `edited`.
   deleted?: boolean;
   system?: boolean;
-  forwarded?: ForwardContext;     // Forward context with original author info
-  importance?: string;            // "normal", "urgent", etc.
-  subject?: string;               // Subject line (channel posts)
+  forwarded?: ForwardContext; // Forward context with original author info
+  importance?: string; // "normal", "urgent", etc.
+  subject?: string; // Subject line (channel posts)
   // True when this message was authored by the current Teams user. The
   // HTML builder styles own-messages with a distinct accent so scanning
   // a conversation visually separates "me" from "them" (issue #20).
@@ -131,15 +129,15 @@ export type ExportMessage = {
   avatarUrl?: string;
   reactions?: Reaction[];
   attachments?: Attachment[];
-  tables?: string[][][];          // legacy DOM-scrape tables (flat cell text, no spans)
+  tables?: string[][][]; // legacy DOM-scrape tables (flat cell text, no spans)
   // Ordered text/table blocks parsed from contentHtml in API mode. When set,
   // table-aware renderers (HTML, PDF, TXT) use this instead of the flat `text`
   // so real tables render with structure. Derived into the JSON `tables` field
   // and stripped before JSON serialization (it is a render aid, not output).
   bodyBlocks?: BodyBlock[];
   replyTo?: ReplyContext | null;
-  mentions?: Array<{ name: string; mri?: string }>;  // @mentions in the message
-  systemAttendees?: string[];     // participant display names for call/meeting system messages
+  mentions?: Array<{ name: string; mri?: string }>; // @mentions in the message
+  systemAttendees?: string[]; // participant display names for call/meeting system messages
   recordingDetails?: RecordingDetails; // populated for RichText/Media_CallRecording messages
 };
 
@@ -333,7 +331,7 @@ export type ExportStatusPayload = {
 // `convIds` may reference chats not present in the current account/list
 // (resolved best-effort on apply); the picker reports how many matched.
 export type SavedPreset = {
-  id: string;          // crypto.randomUUID()
+  id: string; // crypto.randomUUID()
   name: string;
   convIds: string[];
   createdAt: number;
@@ -380,7 +378,7 @@ export type HistoryEntry = {
   isZip?: boolean;
   messageCount?: number;
   elapsedMs?: number;
-  savedAt: number;        // Date.now() when the entry was written
+  savedAt: number; // Date.now() when the entry was written
   // Tri-state file-existence record:
   //   undefined  - never verified (or unknown — render as available)
   //   true       - confirmed present on disk
@@ -412,7 +410,7 @@ export type ActiveExportInfo = {
 // thread type we haven't seen yet, the conversation is also dropped.
 export type ConversationKind = 'chat' | 'group' | 'meeting' | 'channel';
 export type ConversationSummary = {
-  id: string;              // e.g. "19:xxxx@unq.gbl.spaces"
+  id: string; // e.g. "19:xxxx@unq.gbl.spaces"
   kind: ConversationKind;
   // Primary label. For 1:1 chats: the other person's display name
   // (resolved via Graph MRI lookup). For groups / meetings / channels:
@@ -437,7 +435,7 @@ export type ConversationSummary = {
   // True for the "chat with yourself" thread. Popup adds the "(You)"
   // suffix + "Self-chat" subtitle in the active UI language.
   isSelfChat?: boolean;
-  lastActivity?: string;   // ISO timestamp (for sort + UX hint)
+  lastActivity?: string; // ISO timestamp (for sort + UX hint)
   // Picker folder filter — ids of every Folder this conversation appears
   // in. A chat can be in multiple folders (Favorites overlaps with user
   // folders). Only Favorites + UserDefined folder ids land here; system

@@ -44,7 +44,10 @@ function showProgress(p: IngestProgress | null) {
   }
   if (p.conversationName) bits.push(p.conversationName);
   if (p.phase === 'scrape') bits.push(`đang tải${p.messagesSoFar ? ` ${p.messagesSoFar} tin` : ''}`);
-  if (p.phase === 'replies') bits.push(`đang lấy reply${p.repliesSoFar != null ? ` ${p.repliesSoFar}` : ''}${p.messagesSoFar ? ` · ${p.messagesSoFar} tin` : ''}`);
+  if (p.phase === 'replies')
+    bits.push(
+      `đang lấy reply${p.repliesSoFar != null ? ` ${p.repliesSoFar}` : ''}${p.messagesSoFar ? ` · ${p.messagesSoFar} tin` : ''}`,
+    );
   if (p.phase === 'save') bits.push(`đang ghi ${p.messagesSoFar || 0} tin`);
   if (p.phase === 'complete') bits.push(`xong, lưu ${p.saved || 0} tin`);
   if (p.phase === 'error') bits.push(p.error || 'lỗi');
@@ -54,7 +57,7 @@ function showProgress(p: IngestProgress | null) {
 }
 
 function escapeHtml(s: string): string {
-  return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+  return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
 
 let teamsConversations: ConversationSummary[] = [];
@@ -75,9 +78,10 @@ function renderConvList() {
     root.innerHTML = `<div class="empty">Không có hội thoại. Mở Teams web rồi bấm làm mới.</div>`;
     return;
   }
-  root.innerHTML = rows.map(c => {
-    const saved = archivedCount(c.id);
-    return `<label class="item">
+  root.innerHTML = rows
+    .map(c => {
+      const saved = archivedCount(c.id);
+      return `<label class="item">
       <input type="checkbox" data-id="${escapeHtml(c.id)}" />
       <div>
         <div class="name">${escapeHtml(c.name || '(không tên)')}</div>
@@ -88,13 +92,14 @@ function renderConvList() {
         <div class="meta">${saved ? `${saved} tin đã lưu` : 'chưa lưu'}</div>
       </div>
     </label>`;
-  }).join('');
+    })
+    .join('');
 }
 
 function fillArchiveSelects() {
-  const opts = archiveConversations.map(c =>
-    `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (${c.messageCount})</option>`,
-  ).join('');
+  const opts = archiveConversations
+    .map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (${c.messageCount})</option>`)
+    .join('');
   $('exportConv').innerHTML = `<option value="">Chọn một hội thoại…</option>${opts}`;
 }
 
@@ -123,12 +128,14 @@ async function refreshTeamsList() {
   teamsConversations = res.conversations || [];
   showBanner(`Đọc được ${teamsConversations.length} hội thoại từ Teams.`);
   renderConvList();
-  void send({ type: 'LIST_TEAMS_CONVERSATIONS', quick: false }).then((full: { ok?: boolean; conversations?: ConversationSummary[] }) => {
-    if (full?.ok && full.conversations) {
-      teamsConversations = full.conversations;
-      renderConvList();
-    }
-  });
+  void send({ type: 'LIST_TEAMS_CONVERSATIONS', quick: false }).then(
+    (full: { ok?: boolean; conversations?: ConversationSummary[] }) => {
+      if (full?.ok && full.conversations) {
+        teamsConversations = full.conversations;
+        renderConvList();
+      }
+    },
+  );
 }
 
 function selectedIds(): string[] {
@@ -219,49 +226,60 @@ function hideExportProgress() {
 async function downloadExport(conversationId?: string) {
   const format = selectedFormat();
   const label = conversationId
-    ? (archiveConversations.find(c => c.id === conversationId)?.name || conversationId)
+    ? archiveConversations.find(c => c.id === conversationId)?.name || conversationId
     : 'all';
   const filename = archiveExportName(label, conversationId, format);
   let blob: Blob;
   let count: number;
   try {
-  if (format === 'pdf') {
-    const sections = conversationId
-      ? [{
-          conv: archiveConversations.find(c => c.id === conversationId) || { id: conversationId, name: label, kind: 'chat' },
-          messages: await exportMessages(conversationId),
-        }]
-      : await Promise.all(archiveConversations.map(async c => ({
-          conv: c,
-          messages: await exportMessages(c.id),
-        })));
-    count = sections.reduce((n, s) => n + s.messages.length, 0);
-    if (!count) throw new Error('Kho trống, không có tin để xuất PDF.');
-    setExportBusy(true);
-    showExportProgress(`Đang tạo PDF (0/${count}) — vui lòng chờ, đừng đóng cửa sổ.`, 2);
-    showBanner('Đang tạo PDF, vui lòng chờ…');
-    await new Promise<void>(r => requestAnimationFrame(() => r()));
-    const bytes = await buildArchivePdf(sections, p => {
-      const pct = p.phase === 'save' ? 95 : Math.max(4, Math.round((p.done / p.total) * 90));
-      const label = p.phase === 'save'
-        ? 'Đang ghi file PDF…'
-        : `Đang tạo PDF (${p.done}/${p.total}) — vui lòng chờ, đừng đóng cửa sổ.`;
-      showExportProgress(label, pct);
-    });
-    showExportProgress('Đang lưu file…', 98);
-    blob = new Blob([new Uint8Array(bytes)], { type: 'application/pdf' });
-  } else {
-    const rows = await exportMessages(conversationId);
-    count = rows.length;
-    blob = new Blob([rows.map(r => JSON.stringify(r)).join('\n') + (rows.length ? '\n' : '')], { type: 'application/x-ndjson' });
-  }
-  const url = URL.createObjectURL(blob);
-  try {
-    await chrome.downloads.download({ url, filename, saveAs: true });
-  } finally {
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  }
-  return { count, format };
+    if (format === 'pdf') {
+      const sections = conversationId
+        ? [
+            {
+              conv: archiveConversations.find(c => c.id === conversationId) || {
+                id: conversationId,
+                name: label,
+                kind: 'chat',
+              },
+              messages: await exportMessages(conversationId),
+            },
+          ]
+        : await Promise.all(
+            archiveConversations.map(async c => ({
+              conv: c,
+              messages: await exportMessages(c.id),
+            })),
+          );
+      count = sections.reduce((n, s) => n + s.messages.length, 0);
+      if (!count) throw new Error('Kho trống, không có tin để xuất PDF.');
+      setExportBusy(true);
+      showExportProgress(`Đang tạo PDF (0/${count}) — vui lòng chờ, đừng đóng cửa sổ.`, 2);
+      showBanner('Đang tạo PDF, vui lòng chờ…');
+      await new Promise<void>(r => requestAnimationFrame(() => r()));
+      const bytes = await buildArchivePdf(sections, p => {
+        const pct = p.phase === 'save' ? 95 : Math.max(4, Math.round((p.done / p.total) * 90));
+        const label =
+          p.phase === 'save'
+            ? 'Đang ghi file PDF…'
+            : `Đang tạo PDF (${p.done}/${p.total}) — vui lòng chờ, đừng đóng cửa sổ.`;
+        showExportProgress(label, pct);
+      });
+      showExportProgress('Đang lưu file…', 98);
+      blob = new Blob([new Uint8Array(bytes)], { type: 'application/pdf' });
+    } else {
+      const rows = await exportMessages(conversationId);
+      count = rows.length;
+      blob = new Blob([rows.map(r => JSON.stringify(r)).join('\n') + (rows.length ? '\n' : '')], {
+        type: 'application/x-ndjson',
+      });
+    }
+    const url = URL.createObjectURL(blob);
+    try {
+      await chrome.downloads.download({ url, filename, saveAs: true });
+    } finally {
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    }
+    return { count, format };
   } finally {
     setExportBusy(false);
     hideExportProgress();
@@ -314,4 +332,6 @@ void refreshArchive();
 void send<{ progress?: IngestProgress }>({ type: 'GET_INGEST_STATUS' }).then(res => {
   if (res.progress) showProgress(res.progress);
 });
-void refreshTeamsList().catch(() => { /* shown in banner */ });
+void refreshTeamsList().catch(() => {
+  /* shown in banner */
+});

@@ -89,7 +89,10 @@ export function extractTextWithEmojis(root: Element | null): string {
         // Emit the real http(s) target so a Teams-shortened anchor label
         // doesn't reduce the link to a broken, partial URL.
         const href = (el.getAttribute('href') || '').trim();
-        if (/^https?:\/\//i.test(href)) { buf += href; return; }
+        if (/^https?:\/\//i.test(href)) {
+          buf += href;
+          return;
+        }
       }
       const blockish = /^(DIV|P|LI|BLOCKQUOTE)$/;
       const start = buf.length;
@@ -140,7 +143,10 @@ export function extractTextWithEmojis(root: Element | null): string {
       // Emit the real http(s) target so a Teams-shortened anchor label
       // doesn't reduce the link to a broken, partial URL.
       const href = (el.getAttribute('href') || '').trim();
-      if (/^https?:\/\//i.test(href)) { out += href; return; }
+      if (/^https?:\/\//i.test(href)) {
+        out += href;
+        return;
+      }
     }
     const blockish = /^(DIV|P|LI|BLOCKQUOTE)$/;
     const start = out.length;
@@ -183,7 +189,9 @@ export function extractTables(root: Element | null): string[][][] {
 export function normalizeMentions(root: Element) {
   if (!root || typeof root.querySelectorAll !== 'function') return;
   const wrappers = Array.from(
-    root.querySelectorAll('[data-lpc-hover-target-id][aria-label^="Mentioned"], [itemtype*="schema.skype.com/Mention"]')
+    root.querySelectorAll(
+      '[data-lpc-hover-target-id][aria-label^="Mentioned"], [itemtype*="schema.skype.com/Mention"]',
+    ),
   );
   if (!wrappers.length) return;
   const processed = new Set<Element>();

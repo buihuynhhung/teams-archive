@@ -114,10 +114,7 @@ export function parseTable(table: HTMLTableElement, cellText: (el: Element) => s
  * @param htmlToText flattens a fragment to text (mentions/links/emoji); reused
  *                   for both the surrounding text and each cell's content
  */
-export function parseBodyBlocksFromHtml(
-  html: string,
-  htmlToText: (fragment: string) => string,
-): BodyBlock[] {
+export function parseBodyBlocksFromHtml(html: string, htmlToText: (fragment: string) => string): BodyBlock[] {
   if (!html || !/<table/i.test(html)) return [];
   // Strip any pre-existing sentinel code points so pasted PUA glyphs (icon
   // fonts live at U+E000+) can't be mistaken for our table markers.
@@ -135,7 +132,10 @@ export function parseBodyBlocksFromHtml(
   const kept: HTMLTableElement[] = [];
   for (const table of tables) {
     const data = parseTable(table, cellText);
-    if (data.columns > 0 && data.rows.length > 0) { parsed.push(data); kept.push(table); }
+    if (data.columns > 0 && data.rows.length > 0) {
+      parsed.push(data);
+      kept.push(table);
+    }
   }
   if (!parsed.length) return [];
   kept.forEach((table, i) => {

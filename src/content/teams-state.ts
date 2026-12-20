@@ -76,13 +76,15 @@ export type TeamsFolderRecord = {
 export function readActiveConversationId(selfUuid: string): string | null {
   if (!selfUuid) return null;
   try {
-    const histKey  = `tmp.session.${selfUuid}-mainWindowNavHistory`;
+    const histKey = `tmp.session.${selfUuid}-mainWindowNavHistory`;
     const indexKey = `tmp.session.${selfUuid}-mainWindowNavHistoryIndex`;
-    const histRaw  = sessionStorage.getItem(histKey);
+    const histRaw = sessionStorage.getItem(histKey);
     const indexRaw = sessionStorage.getItem(indexKey);
     if (!histRaw || !indexRaw) return null;
-    const history = JSON.parse(histRaw) as Array<{ activeEntities?: { mainEntity?: { id?: string; type?: string; action?: string } } }>;
-    const index   = JSON.parse(indexRaw) as { windowHistoryIndex?: number };
+    const history = JSON.parse(histRaw) as Array<{
+      activeEntities?: { mainEntity?: { id?: string; type?: string; action?: string } };
+    }>;
+    const index = JSON.parse(indexRaw) as { windowHistoryIndex?: number };
     const i = typeof index.windowHistoryIndex === 'number' ? index.windowHistoryIndex : 0;
     const entry = history[i]?.activeEntities?.mainEntity;
     if (!entry || entry.action !== 'view' || typeof entry.id !== 'string') return null;
@@ -92,7 +94,9 @@ export function readActiveConversationId(selfUuid: string): string | null {
     // on the conversation list for downstream validation.
     if (entry.type !== 'chats' && entry.type !== 'channels' && entry.type !== 'meetings') return null;
     return entry.id;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 // ── IndexedDB infrastructure ─────────────────────────────────────────
@@ -105,34 +109,45 @@ async function findTeamsDbs(prefix: string): Promise<{ name: string; version: nu
   try {
     const all = await indexedDB.databases();
     return all
-      .filter((d): d is { name: string; version: number } =>
-        !!d.name && d.name.startsWith(`Teams:${prefix}:`) && typeof d.version === 'number')
+      .filter(
+        (d): d is { name: string; version: number } =>
+          !!d.name && d.name.startsWith(`Teams:${prefix}:`) && typeof d.version === 'number',
+      )
       .sort((a, b) => a.name.localeCompare(b.name));
-  } catch { return []; }
+  } catch {
+    return [];
+  }
 }
 
 /** Open a database read-only. Returns null on any failure. */
 function openDbRO(name: string): Promise<IDBDatabase | null> {
-  return new Promise((resolve) => {
+  return new Promise(resolve => {
     try {
       const req = indexedDB.open(name);
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => resolve(null);
       req.onblocked = () => resolve(null);
-    } catch { resolve(null); }
+    } catch {
+      resolve(null);
+    }
   });
 }
 
 /** Drain an entire object store. Returns [] on any failure. */
 function readAll<T>(db: IDBDatabase, storeName: string): Promise<T[]> {
-  return new Promise((resolve) => {
+  return new Promise(resolve => {
     try {
-      if (!db.objectStoreNames.contains(storeName)) { resolve([]); return; }
+      if (!db.objectStoreNames.contains(storeName)) {
+        resolve([]);
+        return;
+      }
       const tx = db.transaction(storeName, 'readonly');
       const req = tx.objectStore(storeName).getAll();
       req.onsuccess = () => resolve(req.result as T[]);
       req.onerror = () => resolve([]);
-    } catch { resolve([]); }
+    } catch {
+      resolve([]);
+    }
   });
 }
 
@@ -160,7 +175,11 @@ export async function readConversationList(): Promise<TeamsConversationRecord[]>
         }
       }
     } finally {
-      try { db.close(); } catch { /* ignore */ }
+      try {
+        db.close();
+      } catch {
+        /* ignore */
+      }
     }
   }
   return [...merged.values()];
@@ -196,7 +215,11 @@ export async function readContacts(): Promise<TeamsContactRecord[]> {
         if (r.mri && !merged.has(r.mri)) merged.set(r.mri, r);
       }
     } finally {
-      try { db.close(); } catch { /* ignore */ }
+      try {
+        db.close();
+      } catch {
+        /* ignore */
+      }
     }
   }
   return [...merged.values()];
@@ -209,9 +232,9 @@ export function buildContactNameMap(contacts: TeamsContactRecord[]): Map<string,
   for (const c of contacts) {
     if (!c.mri) continue;
     const name =
-      c.name?.displayName?.trim()
-      || c.emails?.find(e => e.displayName?.trim())?.displayName?.trim()
-      || (c.defaultEmail ? c.defaultEmail.split('@')[0] : undefined);
+      c.name?.displayName?.trim() ||
+      c.emails?.find(e => e.displayName?.trim())?.displayName?.trim() ||
+      (c.defaultEmail ? c.defaultEmail.split('@')[0] : undefined);
     if (name) out.set(c.mri, name);
   }
   return out;
@@ -225,7 +248,7 @@ export function buildContactNameMap(contacts: TeamsContactRecord[]): Map<string,
 export type SenderEntry = {
   mri: string;
   name: string;
-  lastSeen: number;          // arrival-time ms
+  lastSeen: number; // arrival-time ms
 };
 
 /** Read message senders from Teams' replychain-manager IDB store and
@@ -254,7 +277,10 @@ export async function readReplychainSenders(): Promise<Map<string, SenderEntry[]
 
   const out = new Map<string, SenderEntry[]>();
   for (const [convId, bucket] of perConv) {
-    out.set(convId, [...bucket.values()].sort((a, b) => b.lastSeen - a.lastSeen));
+    out.set(
+      convId,
+      [...bucket.values()].sort((a, b) => b.lastSeen - a.lastSeen),
+    );
   }
   return out;
 }
@@ -263,31 +289,34 @@ async function scanOneReplychainDb(name: string, perConv: Map<string, Map<string
   const db = await openDbRO(name);
   if (!db) return;
   try {
-    const storeName = db.objectStoreNames.contains('replychains')
-      ? 'replychains'
-      : db.objectStoreNames[0];
+    const storeName = db.objectStoreNames.contains('replychains') ? 'replychains' : db.objectStoreNames[0];
     if (!storeName) return;
-    await new Promise<void>((resolve) => {
+    await new Promise<void>(resolve => {
       const tx = db.transaction(storeName, 'readonly');
       const store = tx.objectStore(storeName);
       const req = store.openCursor();
       req.onsuccess = () => {
         const cursor = req.result;
-        if (!cursor) { resolve(); return; }
+        if (!cursor) {
+          resolve();
+          return;
+        }
         const rec = cursor.value as { messageMap?: Record<string, any> };
         if (rec?.messageMap) {
           for (const m of Object.values(rec.messageMap)) {
             const convId: string | undefined = m?.conversationId;
             const mri: string | undefined = m?.from || m?.creator;
-            const display: string | undefined =
-              m?.imDisplayName?.trim() || m?.fromDisplayNameInToken?.trim();
+            const display: string | undefined = m?.imDisplayName?.trim() || m?.fromDisplayNameInToken?.trim();
             const ts: number = Number(m?.originalArrivalTime || m?.clientArrivalTime || 0);
             if (!convId || !mri || !display) continue;
             // 'creator' may be the conversation thread itself (e.g.
             // "19:...@thread.v2") for system messages — skip those.
             if (mri.startsWith('19:')) continue;
             let bucket = perConv.get(convId);
-            if (!bucket) { bucket = new Map(); perConv.set(convId, bucket); }
+            if (!bucket) {
+              bucket = new Map();
+              perConv.set(convId, bucket);
+            }
             const prev = bucket.get(mri);
             if (!prev || prev.lastSeen < ts) bucket.set(mri, { mri, name: display, lastSeen: ts });
           }
@@ -297,7 +326,11 @@ async function scanOneReplychainDb(name: string, perConv: Map<string, Map<string
       req.onerror = () => resolve();
     });
   } finally {
-    try { db.close(); } catch { /* ignore */ }
+    try {
+      db.close();
+    } catch {
+      /* ignore */
+    }
   }
 }
 
@@ -324,7 +357,11 @@ export async function readFolders(): Promise<TeamsFolderRecord[]> {
         }
       }
     } finally {
-      try { db.close(); } catch { /* ignore */ }
+      try {
+        db.close();
+      } catch {
+        /* ignore */
+      }
     }
   }
   return [...merged.values()];
@@ -361,9 +398,7 @@ export async function readReplychainParentMap(channelId: string): Promise<Map<st
     const db = await openDbRO(meta.name);
     if (!db) continue;
     try {
-      const storeName = db.objectStoreNames.contains('replychains')
-        ? 'replychains'
-        : db.objectStoreNames[0];
+      const storeName = db.objectStoreNames.contains('replychains') ? 'replychains' : db.objectStoreNames[0];
       if (!storeName) continue;
       await new Promise<void>(resolve => {
         const tx = db.transaction(storeName, 'readonly');
@@ -371,31 +406,33 @@ export async function readReplychainParentMap(channelId: string): Promise<Map<st
         req.onerror = () => resolve();
         req.onsuccess = () => {
           const cursor = req.result;
-          if (!cursor) { resolve(); return; }
+          if (!cursor) {
+            resolve();
+            return;
+          }
           const rec = (cursor.value || {}) as Record<string, unknown>;
           const recKey = String(cursor.key ?? rec.id ?? rec.conversationId ?? '');
           const parsedKey = parseMessageidSuffix(recKey);
-          const recordRoot = parsedKey && (parsedKey.channel === channelId || recKey.startsWith(channelId))
-            ? parsedKey.root
-            : null;
-          const belongs = recKey === channelId
-            || recKey.startsWith(`${channelId};`)
-            || recKey.startsWith(channelId);
-          const map = (rec.messageMap && typeof rec.messageMap === 'object')
-            ? rec.messageMap as Record<string, Record<string, unknown>>
-            : null;
+          const recordRoot =
+            parsedKey && (parsedKey.channel === channelId || recKey.startsWith(channelId)) ? parsedKey.root : null;
+          const belongs = recKey === channelId || recKey.startsWith(`${channelId};`) || recKey.startsWith(channelId);
+          const map =
+            rec.messageMap && typeof rec.messageMap === 'object'
+              ? (rec.messageMap as Record<string, Record<string, unknown>>)
+              : null;
           if (belongs && map) {
             for (const m of Object.values(map)) {
               const mid = messageIdOf(m);
               if (!mid) continue;
               const conv = asId(m.conversationId) || asId(m.conversationid) || recKey;
               const fromConv = conv ? parseMessageidSuffix(conv) : null;
-              const parent = asId(m.parentMessageId)
-                || asId(m.originalParentMessageId)
-                || asId(m.replyToId)
-                || asId(m.parentId)
-                || (fromConv && fromConv.root !== mid ? fromConv.root : null)
-                || (recordRoot && recordRoot !== mid ? recordRoot : null);
+              const parent =
+                asId(m.parentMessageId) ||
+                asId(m.originalParentMessageId) ||
+                asId(m.replyToId) ||
+                asId(m.parentId) ||
+                (fromConv && fromConv.root !== mid ? fromConv.root : null) ||
+                (recordRoot && recordRoot !== mid ? recordRoot : null);
               if (parent && parent !== mid) out.set(mid, parent);
             }
           }
@@ -403,7 +440,11 @@ export async function readReplychainParentMap(channelId: string): Promise<Map<st
         };
       });
     } finally {
-      try { db.close(); } catch { /* ignore */ }
+      try {
+        db.close();
+      } catch {
+        /* ignore */
+      }
     }
   }
   return out;

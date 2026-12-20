@@ -54,10 +54,12 @@ function score(m: ArchivedMessage, tokens: string[]): number {
 }
 
 function pickRoot(threadMsgs: ArchivedMessage[], tid: string): ArchivedMessage | null {
-  return threadMsgs.find(m => m.messageId === tid)
-    || threadMsgs.find(m => !m.replyToId || m.replyToId === m.messageId)
-    || threadMsgs[0]
-    || null;
+  return (
+    threadMsgs.find(m => m.messageId === tid) ||
+    threadMsgs.find(m => !m.replyToId || m.replyToId === m.messageId) ||
+    threadMsgs[0] ||
+    null
+  );
 }
 
 export async function searchArchive(q: SearchQuery): Promise<SearchResponse> {
@@ -71,7 +73,10 @@ export async function searchArchive(q: SearchQuery): Promise<SearchResponse> {
     ranked.push({ m, s: score(m, tokens) });
   });
 
-  const groups = new Map<string, { convId: string; tid: string; hits: ArchivedMessage[]; best: number; channel: boolean }>();
+  const groups = new Map<
+    string,
+    { convId: string; tid: string; hits: ArchivedMessage[]; best: number; channel: boolean }
+  >();
   const order: string[] = [];
   for (const { m, s } of ranked) {
     const channel = isChannelMessage(m);
@@ -114,9 +119,7 @@ export async function searchArchive(q: SearchQuery): Promise<SearchResponse> {
     });
 
     if (!g.channel) {
-      const flatHits = g.hits
-        .sort((a, b) => b.timestampMs - a.timestampMs)
-        .map(toHit);
+      const flatHits = g.hits.sort((a, b) => b.timestampMs - a.timestampMs).map(toHit);
       hits.push(...flatHits);
       for (const h of flatHits) {
         threads.push({ root: h.message, messages: [h.message], hits: [h], replyCount: 0 });
@@ -134,9 +137,7 @@ export async function searchArchive(q: SearchQuery): Promise<SearchResponse> {
     }
     bucket.sort((a, b) => a.timestampMs - b.timestampMs || a.id.localeCompare(b.id));
     const root = pickRoot(bucket, g.tid);
-    const messages = root
-      ? [root, ...bucket.filter(m => m.messageId !== root.messageId)]
-      : bucket;
+    const messages = root ? [root, ...bucket.filter(m => m.messageId !== root.messageId)] : bucket;
     const threadHits = messages.filter(m => hitSet.has(m.id)).map(toHit);
     hits.push(...threadHits);
     threads.push({

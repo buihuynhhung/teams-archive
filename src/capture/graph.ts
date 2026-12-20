@@ -34,7 +34,9 @@ function graphBaseFromToken(token: string): string {
     const payload = token.split('.')[1] || '';
     const json = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))) as { aud?: string };
     if (String(json.aud || '').includes('microsoft.us')) return 'https://graph.microsoft.us/v1.0';
-  } catch { /* commercial default */ }
+  } catch {
+    /* commercial default */
+  }
   return 'https://graph.microsoft.com/v1.0';
 }
 
@@ -65,16 +67,17 @@ async function graphFetch(url: string, token: string, signal?: AbortSignal): Pro
 function htmlToPlain(html: string): string {
   if (!html) return '';
   const body = new DOMParser().parseFromString(html, 'text/html').body;
-  return (body.textContent || '').replace(/\u00a0/g, ' ').replace(/\s+\n/g, '\n').trim();
+  return (body.textContent || '')
+    .replace(/\u00a0/g, ' ')
+    .replace(/\s+\n/g, '\n')
+    .trim();
 }
 
 export function graphToExport(msg: GraphChatMessage, root?: ExportMessage): ExportMessage | null {
   const id = String(msg.id || '').trim();
   if (!id) return null;
   const deleted = Boolean(msg.deletedDateTime);
-  const author = msg.from?.user?.displayName
-    || msg.from?.application?.displayName
-    || '[unknown]';
+  const author = msg.from?.user?.displayName || msg.from?.application?.displayName || '[unknown]';
   const timestamp = msg.createdDateTime || msg.lastModifiedDateTime || '';
   const rawHtml = msg.body?.content || '';
   const text = deleted ? '[message deleted]' : htmlToPlain(rawHtml);
@@ -103,7 +106,7 @@ export function graphToExport(msg: GraphChatMessage, root?: ExportMessage): Expo
     .map(name => ({ name }));
   return {
     id,
-    threadId: (replyToId && replyToId !== id ? replyToId : id),
+    threadId: replyToId && replyToId !== id ? replyToId : id,
     author,
     timestamp,
     text,
@@ -139,8 +142,7 @@ export async function fetchChannelMessagesWithReplies(opts: {
   const channel = encodeURIComponent(opts.channelId);
   const startAtMs = opts.startAtISO ? Date.parse(opts.startAtISO) : NaN;
 
-  let url: string | null =
-    `${base}/teams/${team}/channels/${channel}/messages?$top=50&$expand=replies`;
+  let url: string | null = `${base}/teams/${team}/channels/${channel}/messages?$top=50&$expand=replies`;
   const out: ExportMessage[] = [];
   let pages = 0;
   let expandSupported = true;
@@ -208,10 +210,13 @@ export async function fetchChannelMessagesWithReplies(opts: {
       roots: batch.length,
     });
 
-    if (Number.isFinite(startAtMs) && batch.every(m => {
-      const ts = Date.parse(m.lastModifiedDateTime || m.createdDateTime || '');
-      return Number.isFinite(ts) && ts < startAtMs;
-    })) {
+    if (
+      Number.isFinite(startAtMs) &&
+      batch.every(m => {
+        const ts = Date.parse(m.lastModifiedDateTime || m.createdDateTime || '');
+        return Number.isFinite(ts) && ts < startAtMs;
+      })
+    ) {
       break;
     }
 
@@ -232,8 +237,7 @@ export async function fetchChannelMessagesWithReplies(opts: {
         if (opts.signal?.aborted) return;
         const root = queue.shift();
         if (!root?.id) continue;
-        const replyUrl =
-          `${base}/teams/${team}/channels/${channel}/messages/${encodeURIComponent(root.id)}/replies?$top=50`;
+        const replyUrl = `${base}/teams/${team}/channels/${channel}/messages/${encodeURIComponent(root.id)}/replies?$top=50`;
         let next: string | null = replyUrl;
         while (next) {
           const resp = await graphFetch(next, token, opts.signal);

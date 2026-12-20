@@ -62,9 +62,7 @@ export async function getConversation(id: string): Promise<ArchivedConversation 
 
 export async function listConversations(): Promise<ArchivedConversation[]> {
   const db = await openDb();
-  const rows = await reqToPromise(
-    db.transaction('conversations').objectStore('conversations').getAll(),
-  );
+  const rows = await reqToPromise(db.transaction('conversations').objectStore('conversations').getAll());
   return (rows as ArchivedConversation[]).sort((a, b) => (b.lastSyncedAt || 0) - (a.lastSyncedAt || 0));
 }
 
@@ -98,9 +96,7 @@ export async function listThread(conversationId: string, threadId: string): Prom
 }
 
 /** One pass: conversationId -> threadId -> messages. */
-export async function indexConversationThreads(
-  conversationId: string,
-): Promise<Map<string, ArchivedMessage[]>> {
+export async function indexConversationThreads(conversationId: string): Promise<Map<string, ArchivedMessage[]>> {
   const map = new Map<string, ArchivedMessage[]>();
   await iterateMessages(conversationId, m => {
     const tid = channelThreadId(m);
@@ -127,9 +123,7 @@ export async function iterateMessages(
 ): Promise<void> {
   const db = await openDb();
   const store = db.transaction('messages').objectStore('messages');
-  const source: IDBIndex | IDBObjectStore = conversationId
-    ? store.index('conversationId')
-    : store;
+  const source: IDBIndex | IDBObjectStore = conversationId ? store.index('conversationId') : store;
   const range = conversationId ? IDBKeyRange.only(conversationId) : undefined;
   await new Promise<void>((resolve, reject) => {
     const cursorReq = source.openCursor(range);
@@ -148,7 +142,9 @@ export async function iterateMessages(
 
 export async function exportMessages(conversationId?: string): Promise<ArchivedMessage[]> {
   const out: ArchivedMessage[] = [];
-  await iterateMessages(conversationId, m => { out.push(m); });
+  await iterateMessages(conversationId, m => {
+    out.push(m);
+  });
   out.sort((a, b) => a.timestampMs - b.timestampMs || a.id.localeCompare(b.id));
   return out;
 }

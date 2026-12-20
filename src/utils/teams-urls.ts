@@ -32,12 +32,11 @@ const PROXY_SUFFIXES = ['', '.mcas.ms'] as const;
  * Match-patterns for manifest `host_permissions` and content-script `matches`.
  * Derived from {@link TEAMS_DOMAINS} × {@link PROXY_SUFFIXES}.
  */
-export const TEAMS_MATCH_PATTERNS: string[] = TEAMS_DOMAINS.flatMap(
-  ({ domain, hasSubdomains }) =>
-    PROXY_SUFFIXES.map(suffix => {
-      const host = hasSubdomains ? `*.${domain}${suffix}` : `${domain}${suffix}`;
-      return `https://${host}/*`;
-    }),
+export const TEAMS_MATCH_PATTERNS: string[] = TEAMS_DOMAINS.flatMap(({ domain, hasSubdomains }) =>
+  PROXY_SUFFIXES.map(suffix => {
+    const host = hasSubdomains ? `*.${domain}${suffix}` : `${domain}${suffix}`;
+    return `https://${host}/*`;
+  }),
 );
 
 /**
@@ -94,10 +93,7 @@ const escapeDot = (s: string) => s.replace(/\./g, '\\.');
 const domainAlts = TEAMS_DOMAINS.map(({ domain }) => escapeDot(domain)).join('|');
 const suffixAlts = PROXY_SUFFIXES.filter(Boolean).map(escapeDot).join('|');
 
-const TEAMS_URL_REGEX = new RegExp(
-  `^https://(.*\\.)?(${domainAlts})(${suffixAlts})?/`,
-  'i',
-);
+const TEAMS_URL_REGEX = new RegExp(`^https://(.*\\.)?(${domainAlts})(${suffixAlts})?/`, 'i');
 
 /** Returns `true` when the given URL belongs to a Teams web-app host. */
 export function isTeamsUrl(url?: string | null): boolean {
@@ -114,15 +110,19 @@ export function isTeamsUrl(url?: string | null): boolean {
  * look-alike like `evilmicrosoft.com` from matching `microsoft.com`.
  */
 const MS_API_HOST_SUFFIXES = [
-  'microsoft.com',   // teams / graph / *.ng.msg.teams.microsoft.com, etc.
-  'microsoft.us',    // GCC High / DoD
+  'microsoft.com', // teams / graph / *.ng.msg.teams.microsoft.com, etc.
+  'microsoft.us', // GCC High / DoD
   'cloud.microsoft',
-  'teams.live.com',  // Teams Free
-  'skype.com',       // *.asm.skype.com (AMS image CDN)
-  'office.com',      // *.ic3.teams.office.com
-  'office365.com', 'office365.us',  // GCC / GCC-High ic3 + chat-service hosts (matches attachments.ts allow-list)
-  'lync.com',        // legacy infra hosts
-  'sharepoint.com', 'sharepoint.us', 'sharepoint-mil.us', 'sharepoint.cn',
+  'teams.live.com', // Teams Free
+  'skype.com', // *.asm.skype.com (AMS image CDN)
+  'office.com', // *.ic3.teams.office.com
+  'office365.com',
+  'office365.us', // GCC / GCC-High ic3 + chat-service hosts (matches attachments.ts allow-list)
+  'lync.com', // legacy infra hosts
+  'sharepoint.com',
+  'sharepoint.us',
+  'sharepoint-mil.us',
+  'sharepoint.cn',
 ] as const;
 
 /**
@@ -137,7 +137,7 @@ export function isMicrosoftApiHost(url?: string | null): boolean {
   try {
     const u = new URL(url);
     if (u.protocol !== 'https:') return false;
-    host = u.hostname.toLowerCase().replace(/\.$/, '');  // tolerate absolute-DNS trailing dot
+    host = u.hostname.toLowerCase().replace(/\.$/, ''); // tolerate absolute-DNS trailing dot
   } catch {
     return false;
   }

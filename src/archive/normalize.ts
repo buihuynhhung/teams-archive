@@ -56,7 +56,7 @@ export function toArchivedMessage(
     timestampMs: timestampMs(timestamp),
     text,
     subject,
-    threadId: asText(msg.threadId) || (replyToId || messageId),
+    threadId: asText(msg.threadId) || replyToId || messageId,
     replyToId,
     replyToAuthor,
     replyToText,

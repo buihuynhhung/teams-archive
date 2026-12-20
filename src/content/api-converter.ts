@@ -5,7 +5,17 @@
  * used by the extension's builders (JSON, CSV, HTML, TXT).
  */
 
-import type { ExportMessage, ForwardContext, Reaction, ReactorInfo, Attachment, ReplyContext, ScrapeOptions, RecordingDetails, BodyBlock } from '../types/shared';
+import type {
+  ExportMessage,
+  ForwardContext,
+  Reaction,
+  ReactorInfo,
+  Attachment,
+  ReplyContext,
+  ScrapeOptions,
+  RecordingDetails,
+  BodyBlock,
+} from '../types/shared';
 import type { TeamsApiMessage } from './api-client';
 import { cleanAltText } from './text';
 import { resolveReactionEmoji, reactionFallbackLabel } from './reaction-emoji';
@@ -55,8 +65,7 @@ const SYSTEM_MESSAGE_TYPES = new Set([
 // through to the RichText branch and render as cryptic XML inner-text
 // like "17471249313238:orgid:<uuid>True" with an empty author.
 function isSystemMessageType(messageType: string): boolean {
-  return SYSTEM_MESSAGE_TYPES.has(messageType)
-    || messageType.startsWith('ThreadActivity/');
+  return SYSTEM_MESSAGE_TYPES.has(messageType) || messageType.startsWith('ThreadActivity/');
 }
 
 // ── HTML → Plain Text ──────────────────────────────────────────────────
@@ -70,8 +79,11 @@ function mentionMrisFromProps(properties: Record<string, unknown>): Array<string
   if (!raw) return [];
   try {
     const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
-    if (Array.isArray(parsed)) return parsed.map((m: Record<string, unknown>) => (m && m.mri ? String(m.mri) : undefined));
-  } catch { /* ignore */ }
+    if (Array.isArray(parsed))
+      return parsed.map((m: Record<string, unknown>) => (m && m.mri ? String(m.mri) : undefined));
+  } catch {
+    /* ignore */
+  }
   return [];
 }
 
@@ -79,7 +91,17 @@ function mentionMrisFromProps(properties: Record<string, unknown>): Array<string
 // <img>'s alt is one of these it carries no real caption, so we drop it rather
 // than leak "image"/"undefined"/"Medya" into text, attachment labels, or
 // derived filenames. Module-level so extractInlineImages shares the one set.
-const GENERIC_IMG_ALT = new Set(['image', 'resim', 'medya', 'media', 'shared image', 'image preview', 'undefined', '图像', '影像']);
+const GENERIC_IMG_ALT = new Set([
+  'image',
+  'resim',
+  'medya',
+  'media',
+  'shared image',
+  'image preview',
+  'undefined',
+  '图像',
+  '影像',
+]);
 
 function htmlToText(html: string, mentionMris?: Array<string | undefined>): string {
   if (!html) return '';
@@ -172,10 +194,12 @@ function htmlToText(html: string, mentionMris?: Array<string | undefined>): stri
   // Convert tables to simple text
   temp.querySelectorAll('table').forEach(table => {
     const rows = Array.from(table.querySelectorAll('tr'));
-    const text = rows.map(row => {
-      const cells = Array.from(row.querySelectorAll('td, th'));
-      return cells.map(c => (c.textContent || '').trim()).join(' | ');
-    }).join('\n');
+    const text = rows
+      .map(row => {
+        const cells = Array.from(row.querySelectorAll('td, th'));
+        return cells.map(c => (c.textContent || '').trim()).join(' | ');
+      })
+      .join('\n');
     table.replaceWith(document.createTextNode('\n' + text + '\n'));
   });
 
@@ -208,7 +232,7 @@ function fromCp(n: number, literal: string): string {
   // Leave out-of-range and lone-surrogate code points as their literal text
   // rather than emitting an invalid/replacement char (fromCodePoint accepts
   // surrogates without throwing).
-  return (n > 0x10ffff || (n >= 0xd800 && n <= 0xdfff)) ? literal : String.fromCodePoint(n);
+  return n > 0x10ffff || (n >= 0xd800 && n <= 0xdfff) ? literal : String.fromCodePoint(n);
 }
 function decodeXmlEntities(s: string): string {
   return s
@@ -226,17 +250,17 @@ function parseRecordingDetails(content: string): RecordingDetails | undefined {
   const get = (re: RegExp) => (content.match(re) || [])[1] || undefined;
   const recordingContent = get(/<RecordingContent[^>]*>([\s\S]*?)<\/RecordingContent>/) || '';
   const transcriptUrl = (recordingContent.match(/<item\s+type="amsTranscript"\s+uri="([^"]+)"/i) || [])[1];
-  const videoUrl     = (recordingContent.match(/<item\s+type="amsVideo"\s+uri="([^"]+)"/i)      || [])[1];
-  const rosterUrl    = (recordingContent.match(/<item\s+type="amsRosterEvents"\s+uri="([^"]+)"/i) || [])[1];
+  const videoUrl = (recordingContent.match(/<item\s+type="amsVideo"\s+uri="([^"]+)"/i) || [])[1];
+  const rosterUrl = (recordingContent.match(/<item\s+type="amsRosterEvents"\s+uri="([^"]+)"/i) || [])[1];
   return {
     // <Title> is XML text content; decode it (the other ThreadActivity
     // extractors decode too). Left raw it double-escapes to "&amp;amp;" in the
     // "Recording — <title>" HTML divider and leaks "&amp;" into JSON.
-    title:         decodeXmlEntities(get(/<Title>([^<]+)<\/Title>/) || '') || undefined,
-    callId:        get(/<Id\s+type="callId"\s+value="([^"]+)"/i),
+    title: decodeXmlEntities(get(/<Title>([^<]+)<\/Title>/) || '') || undefined,
+    callId: get(/<Id\s+type="callId"\s+value="([^"]+)"/i),
     amsDocumentId: get(/<Id\s+type="AMSDocumentID"\s+value="([^"]+)"/i),
-    thumbnailUrl:  get(/<URIObject[^>]*\burl_thumbnail="([^"]+)"/),
-    playUrl:       get(/<a\s+href="([^"]+)"/),
+    thumbnailUrl: get(/<URIObject[^>]*\burl_thumbnail="([^"]+)"/),
+    playUrl: get(/<a\s+href="([^"]+)"/),
     transcriptUrl,
     videoUrl,
     rosterUrl,
@@ -309,10 +333,11 @@ function parseSystemContent(content: string, messageType: string, mriMap: Map<st
   const parseJsonMembers = (): string[] => {
     try {
       const data = JSON.parse(content);
-      const ids = ((data.members || []) as Array<{ id?: string }>)
-        .map(m => m?.id).filter((s): s is string => !!s);
+      const ids = ((data.members || []) as Array<{ id?: string }>).map(m => m?.id).filter((s): s is string => !!s);
       return ids.map(resolveName);
-    } catch { return []; }
+    } catch {
+      return [];
+    }
   };
 
   try {
@@ -325,9 +350,7 @@ function parseSystemContent(content: string, messageType: string, mriMap: Map<st
       if (targetMris.length === 1 && targetMris[0] === initiatorMri) {
         return `${initiator} joined`;
       }
-      return targets.length
-        ? `${initiator} added ${targets.join(', ')}`
-        : `${initiator} added members`;
+      return targets.length ? `${initiator} added ${targets.join(', ')}` : `${initiator} added members`;
     }
 
     if (messageType === 'ThreadActivity/DeleteMember') {
@@ -339,9 +362,7 @@ function parseSystemContent(content: string, messageType: string, mriMap: Map<st
       if (targetMris.length === 1 && targetMris[0] === initiatorMri) {
         return `${initiator} left`;
       }
-      return targets.length
-        ? `${initiator} removed ${targets.join(', ')}`
-        : `${initiator} removed members`;
+      return targets.length ? `${initiator} removed ${targets.join(', ')}` : `${initiator} removed members`;
     }
 
     if (messageType === 'ThreadActivity/MemberJoined') {
@@ -357,9 +378,7 @@ function parseSystemContent(content: string, messageType: string, mriMap: Map<st
     if (messageType === 'ThreadActivity/TopicUpdate') {
       const initiator = resolveName(xmlText(content, 'initiator'));
       const value = xmlText(content, 'value');
-      return value
-        ? `${initiator} changed the topic to "${value}"`
-        : `${initiator} updated the topic`;
+      return value ? `${initiator} changed the topic to "${value}"` : `${initiator} updated the topic`;
     }
 
     if (messageType === 'ThreadActivity/PictureUpdate') {
@@ -385,9 +404,7 @@ function parseSystemContent(content: string, messageType: string, mriMap: Map<st
       // Some ThreadActivity types carry an <initiator>; if absent, fall
       // back to a passive description so we still produce something
       // readable instead of an XML dump.
-      return initiator
-        ? `${initiator} updated thread setting (${kind})`
-        : `Thread setting updated (${kind})`;
+      return initiator ? `${initiator} updated thread setting (${kind})` : `Thread setting updated (${kind})`;
     }
 
     if (messageType === 'Event/Call') {
@@ -419,7 +436,14 @@ function parseSystemContent(content: string, messageType: string, mriMap: Map<st
   }
 
   // Fallback: strip XML tags and return whatever text remains
-  return content.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() || messageType.split('/').pop() || 'system event';
+  return (
+    content
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim() ||
+    messageType.split('/').pop() ||
+    'system event'
+  );
 }
 
 // ── Forwarded Message Handling ──────────────────────────────────────────
@@ -435,7 +459,9 @@ function resolveForwardAuthor(properties: Record<string, unknown>, mriMap: Map<s
     const parsed = typeof ctx === 'string' ? JSON.parse(ctx) : ctx;
     const senderMri = (parsed as Record<string, string>).originalSender;
     if (senderMri) return mriMap.get(senderMri) || mriMap.get(extractMri(senderMri)) || null;
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
   return null;
 }
 
@@ -472,9 +498,10 @@ function extractReplyFromHtml(html: string): { replyTo: ReplyContext; cleanHtml:
 
   // Try to extract author from the blockquote content (before extracting text)
   let author = '';
-  const authorEl = blockquote.querySelector('span[itemtype*="CreatorName"]') ||
-                   blockquote.querySelector('b') ||
-                   blockquote.querySelector('strong');
+  const authorEl =
+    blockquote.querySelector('span[itemtype*="CreatorName"]') ||
+    blockquote.querySelector('b') ||
+    blockquote.querySelector('strong');
   if (authorEl) {
     author = (authorEl.textContent || '').trim();
     authorEl.remove(); // Remove so it doesn't appear in quoted text
@@ -513,7 +540,7 @@ function convertReactions(properties: Record<string, unknown>): RawReaction[] {
 
   let emotions: Array<{ key: string; users: Array<{ mri: string; time?: number; value?: string }> }>;
   try {
-    emotions = typeof rawEmotions === 'string' ? JSON.parse(rawEmotions) : rawEmotions as typeof emotions;
+    emotions = typeof rawEmotions === 'string' ? JSON.parse(rawEmotions) : (rawEmotions as typeof emotions);
   } catch {
     return [];
   }
@@ -584,40 +611,42 @@ function convertAttachments(properties: Record<string, unknown>): Attachment[] {
 
   let files: Array<Record<string, unknown>>;
   try {
-    files = typeof rawFiles === 'string' ? JSON.parse(rawFiles) : rawFiles as typeof files;
+    files = typeof rawFiles === 'string' ? JSON.parse(rawFiles) : (rawFiles as typeof files);
   } catch {
     return [];
   }
 
   if (!Array.isArray(files)) return [];
 
-  return files.map(f => {
-    const fileType = (f.fileType || '') as string;
-    const objectUrl = (f.objectUrl || f.baseUrl || '') as string;
-    // For image files, use AMS preview URL (fetchable with cookies) over SharePoint URL (requires auth)
-    const preview = f.filePreview as Record<string, unknown> | undefined;
-    const previewUrl = preview?.previewUrl as string | undefined;
-    const isImageFile = /^(png|jpe?g|gif|webp|bmp|svg|ico|tif|heic)$/i.test(fileType);
-    const href = (isImageFile && previewUrl) ? previewUrl : objectUrl;
-    // Sharing link for the Files-phase shares resolver (see Attachment.shareUrl).
-    const fileInfo = f.fileInfo as Record<string, unknown> | undefined;
-    const shareUrl = typeof fileInfo?.shareUrl === 'string' ? fileInfo.shareUrl : undefined;
+  return files
+    .map(f => {
+      const fileType = (f.fileType || '') as string;
+      const objectUrl = (f.objectUrl || f.baseUrl || '') as string;
+      // For image files, use AMS preview URL (fetchable with cookies) over SharePoint URL (requires auth)
+      const preview = f.filePreview as Record<string, unknown> | undefined;
+      const previewUrl = preview?.previewUrl as string | undefined;
+      const isImageFile = /^(png|jpe?g|gif|webp|bmp|svg|ico|tif|heic)$/i.test(fileType);
+      const href = isImageFile && previewUrl ? previewUrl : objectUrl;
+      // Sharing link for the Files-phase shares resolver (see Attachment.shareUrl).
+      const fileInfo = f.fileInfo as Record<string, unknown> | undefined;
+      const shareUrl = typeof fileInfo?.shareUrl === 'string' ? fileInfo.shareUrl : undefined;
 
-    return {
-      href,
-      label: (f.fileName || f.title || 'Attachment') as string,
-      type: (fileType || null) as string | null,
-      size: f.fileSize ? humanizeBytes(Number(f.fileSize)) : null,
-      owner: null,
-      metaText: null,
-      // Stable SharePoint file GUID (the file's site-scoped listItemUniqueId).
-      // Used as the download.aspx `UniqueId` to stream renderable-markup
-      // attachments. Read from the raw file object, independent of the image
-      // href override.
-      itemid: (f.itemid || undefined) as string | undefined,
-      shareUrl,
-    };
-  }).filter(a => a.label || a.href);
+      return {
+        href,
+        label: (f.fileName || f.title || 'Attachment') as string,
+        type: (fileType || null) as string | null,
+        size: f.fileSize ? humanizeBytes(Number(f.fileSize)) : null,
+        owner: null,
+        metaText: null,
+        // Stable SharePoint file GUID (the file's site-scoped listItemUniqueId).
+        // Used as the download.aspx `UniqueId` to stream renderable-markup
+        // attachments. Read from the raw file object, independent of the image
+        // href override.
+        itemid: (f.itemid || undefined) as string | undefined,
+        shareUrl,
+      };
+    })
+    .filter(a => a.label || a.href);
 }
 
 // ── Inline Image Extraction ───────────────────────────────────────────
@@ -649,7 +678,7 @@ function extractInlineImages(content: string, existingHrefs: Set<string>): Attac
     const cleanedAlt = altMatch ? cleanAltText(altMatch[1]) : '';
     // Drop Teams' generic placeholder alt ("image"/"undefined"/"Medya"/...) so it
     // doesn't leak into the label, the TXT/CSV summary, or a derived filename.
-    const label = (cleanedAlt && !GENERIC_IMG_ALT.has(cleanedAlt.toLowerCase().trim())) ? cleanedAlt : 'image';
+    const label = cleanedAlt && !GENERIC_IMG_ALT.has(cleanedAlt.toLowerCase().trim()) ? cleanedAlt : 'image';
 
     // Teams stamps the image kind on the <img> via `itemscope="bmp|png|
     // jpeg|gif|webp|...">`. Surfacing it on the Attachment lets:
@@ -768,8 +797,10 @@ function convertLinkPreviews(properties: Record<string, unknown>, existingHrefs:
 
   let links: Array<Record<string, unknown>>;
   try {
-    links = typeof rawLinks === 'string' ? JSON.parse(rawLinks) : rawLinks as typeof links;
-  } catch { return []; }
+    links = typeof rawLinks === 'string' ? JSON.parse(rawLinks) : (rawLinks as typeof links);
+  } catch {
+    return [];
+  }
 
   if (!Array.isArray(links)) return [];
 
@@ -778,7 +809,11 @@ function convertLinkPreviews(properties: Record<string, unknown>, existingHrefs:
     let preview = link.preview as Record<string, unknown> | string | undefined;
     if (!preview) continue;
     if (typeof preview === 'string') {
-      try { preview = JSON.parse(preview); } catch { continue; }
+      try {
+        preview = JSON.parse(preview);
+      } catch {
+        continue;
+      }
     }
     if (typeof preview !== 'object' || !preview) continue;
 
@@ -863,8 +898,10 @@ function convertCards(properties: Record<string, unknown>, existingHrefs: Set<st
 
   let cards: Array<Record<string, unknown>>;
   try {
-    cards = typeof rawCards === 'string' ? JSON.parse(rawCards) : rawCards as typeof cards;
-  } catch { return []; }
+    cards = typeof rawCards === 'string' ? JSON.parse(rawCards) : (rawCards as typeof cards);
+  } catch {
+    return [];
+  }
 
   if (!Array.isArray(cards) || !cards.length) return [];
 
@@ -872,7 +909,11 @@ function convertCards(properties: Record<string, unknown>, existingHrefs: Set<st
 
   for (let card of cards) {
     if (typeof card === 'string') {
-      try { card = JSON.parse(card); } catch { continue; }
+      try {
+        card = JSON.parse(card);
+      } catch {
+        continue;
+      }
     }
     if (!card || typeof card !== 'object') continue;
 
@@ -941,7 +982,11 @@ function convertCards(properties: Record<string, unknown>, existingHrefs: Set<st
       const appName = (card.appName || '') as string;
       let sourceLabel = appName;
       if (!sourceLabel && actionUrl) {
-        try { sourceLabel = new URL(actionUrl).hostname; } catch { sourceLabel = ''; }
+        try {
+          sourceLabel = new URL(actionUrl).hostname;
+        } catch {
+          sourceLabel = '';
+        }
       }
 
       const metaParts = [title, description].filter(Boolean);
@@ -994,8 +1039,10 @@ function buildMentionMap(messages: TeamsApiMessage[]): Map<string, string> {
     if (!rawMentions) continue;
     let mentions: Array<{ mri?: string; displayName?: string }>;
     try {
-      mentions = typeof rawMentions === 'string' ? JSON.parse(rawMentions) : rawMentions as typeof mentions;
-    } catch { continue; }
+      mentions = typeof rawMentions === 'string' ? JSON.parse(rawMentions) : (rawMentions as typeof mentions);
+    } catch {
+      continue;
+    }
     if (!Array.isArray(mentions)) continue;
     for (const m of mentions) {
       // Only fill an MRI no sender has already named. A sender's imdisplayname
@@ -1044,10 +1091,10 @@ function convertOneMessage(
   // For forwarded messages, try to extract original author from content HTML.
   let author = isSystem
     ? '[system]'
-    : msg.imdisplayname
-      || msg.fromDisplayNameInToken
-      || [msg.fromGivenNameInToken, msg.fromFamilyNameInToken].filter(Boolean).join(' ')
-      || '';
+    : msg.imdisplayname ||
+      msg.fromDisplayNameInToken ||
+      [msg.fromGivenNameInToken, msg.fromFamilyNameInToken].filter(Boolean).join(' ') ||
+      '';
 
   // Some Text messages arrive with none of the name fields populated, which
   // would leave the author blank in every export format. Resolve the sender
@@ -1094,20 +1141,21 @@ function convertOneMessage(
     let origMsgId = '';
     let origThreadId = '';
     try {
-      const ctx = typeof properties.originalMessageContext === 'string'
-        ? JSON.parse(properties.originalMessageContext as string)
-        : properties.originalMessageContext;
+      const ctx =
+        typeof properties.originalMessageContext === 'string'
+          ? JSON.parse(properties.originalMessageContext as string)
+          : properties.originalMessageContext;
       if (ctx) {
         origTs = (ctx as Record<string, string>).originalSentTime || '';
         origMsgId = String((ctx as Record<string, unknown>).messageId || '');
         origThreadId = (ctx as Record<string, string>).originalThreadId || '';
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
 
     // Separate forwarder's comment from forwarded content
-    const fwdParts = rawContent.includes('schema.skype.com/Forward')
-      ? extractForwardParts(rawContent)
-      : null;
+    const fwdParts = rawContent.includes('schema.skype.com/Forward') ? extractForwardParts(rawContent) : null;
 
     forwardCtx = {
       originalAuthor: originalAuthor || undefined,
@@ -1136,21 +1184,23 @@ function convertOneMessage(
     //                 display name, so we resolve identity through the
     //                 mri map (seeded with the local profiles cache).
     if (messageType === 'Event/Call') {
-      const dn = rawContent.match(/<displayName>[^<]+<\/displayName>/g)
-        ?.map(s => s.replace(/<\/?displayName>/g, '')).filter(Boolean) || [];
+      const dn =
+        rawContent
+          .match(/<displayName>[^<]+<\/displayName>/g)
+          ?.map(s => s.replace(/<\/?displayName>/g, ''))
+          .filter(Boolean) || [];
       let names: string[] = dn;
       if (!names.length) {
-        const ids = [...rawContent.matchAll(/<part\s+identity="([^"]+)"/gi)]
-          .map(m => m[1]).filter(Boolean);
+        const ids = [...rawContent.matchAll(/<part\s+identity="([^"]+)"/gi)].map(m => m[1]).filter(Boolean);
         // Inline name resolution: same lookup chain as parseSystemContent's
         // resolveName but without lifting it to module scope (it captures
         // mriMap via closure there). Identities arrive without the `8:`
         // prefix, so we try both forms.
-        names = ids.map(id => {
-          return mriMap.get(id)
-            || mriMap.get(`8:${id}`)
-            || '';
-        }).filter(Boolean);
+        names = ids
+          .map(id => {
+            return mriMap.get(id) || mriMap.get(`8:${id}`) || '';
+          })
+          .filter(Boolean);
       }
       if (names.length) systemAttendees = names;
     }
@@ -1262,7 +1312,9 @@ function convertOneMessage(
           });
         if (!mentions.length) mentions = undefined;
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }
 
   // Subject line (channel posts)
@@ -1299,7 +1351,7 @@ function convertOneMessage(
     author,
     timestamp,
     text,
-    contentHtml: deleted ? undefined : (rawContent || undefined),
+    contentHtml: deleted ? undefined : rawContent || undefined,
     messageType: messageType || undefined,
     edited: deleted ? false : edited,
     deleted,
@@ -1403,8 +1455,7 @@ function dedupRecordings(messages: ExportMessage[]): ExportMessage[] {
     }
     const existing = messages[existingIdx].recordingDetails!;
     // Prefer the one with playUrl; if both/neither, prefer the later message
-    const candidateBetter = (!existing.playUrl && r.playUrl)
-      || (existing.playUrl === r.playUrl && i > existingIdx);
+    const candidateBetter = (!existing.playUrl && r.playUrl) || (existing.playUrl === r.playUrl && i > existingIdx);
     if (candidateBetter) bestByDoc.set(r.amsDocumentId, i);
   }
   const keepers = new Set(bestByDoc.values());
@@ -1413,7 +1464,15 @@ function dedupRecordings(messages: ExportMessage[]): ExportMessage[] {
 
 function pairRecordingsWithMeetings(messages: ExportMessage[], apiMessages: TeamsApiMessage[]): void {
   // Build callId → meeting metadata from the raw Event/Call messages
-  type MeetingMeta = { startTs?: string; endTs?: string; durationSec?: number; organizer?: string; subject?: string; type?: string; attendees?: string[] };
+  type MeetingMeta = {
+    startTs?: string;
+    endTs?: string;
+    durationSec?: number;
+    organizer?: string;
+    subject?: string;
+    type?: string;
+    attendees?: string[];
+  };
   const byCallId = new Map<string, MeetingMeta>();
   const get = (s: string, re: RegExp) => (s.match(re) || [])[1];
   const getAll = (s: string, re: RegExp) => [...s.matchAll(re)].map(m => m[1]);
@@ -1435,7 +1494,8 @@ function pairRecordingsWithMeetings(messages: ExportMessage[], apiMessages: Team
     // Decode like the recording <Title>: these feed the same "Recording —"
     // divider (meetingSubject is the title fallback) and serialize to JSON, so
     // a raw "&amp;" would double-escape in HTML / leak into JSON otherwise.
-    meta.organizer = meta.organizer || decodeXmlEntities(get(c, /<organizerUpn>([^<]+)<\/organizerUpn>/) || '') || undefined;
+    meta.organizer =
+      meta.organizer || decodeXmlEntities(get(c, /<organizerUpn>([^<]+)<\/organizerUpn>/) || '') || undefined;
     meta.subject = meta.subject || decodeXmlEntities(get(c, /<subject>([^<]+)<\/subject>/) || '') || undefined;
     meta.type = meta.type || get(c, /<meetingType>([^<]+)<\/meetingType>/);
     byCallId.set(callId, meta);
@@ -1446,13 +1506,12 @@ function pairRecordingsWithMeetings(messages: ExportMessage[], apiMessages: Team
     if (!r?.callId) continue;
     const meta = byCallId.get(r.callId);
     if (!meta) continue;
-    if (meta.startTs)     r.meetingStart = meta.startTs;
-    if (meta.endTs)       r.meetingEnd = meta.endTs;
+    if (meta.startTs) r.meetingStart = meta.startTs;
+    if (meta.endTs) r.meetingEnd = meta.endTs;
     if (meta.durationSec) r.durationSec = meta.durationSec;
-    if (meta.organizer)   r.organizerUpn = meta.organizer;
-    if (meta.subject)     r.meetingSubject = meta.subject;
-    if (meta.type)        r.meetingType = meta.type;
-    if (meta.attendees)   r.attendees = meta.attendees;
+    if (meta.organizer) r.organizerUpn = meta.organizer;
+    if (meta.subject) r.meetingSubject = meta.subject;
+    if (meta.type) r.meetingType = meta.type;
+    if (meta.attendees) r.attendees = meta.attendees;
   }
 }
-
