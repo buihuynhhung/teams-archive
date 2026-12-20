@@ -27,6 +27,7 @@ function sanitizeForFont(text: string, font: PDFFont, size = 10): string {
   const raw = (text || '')
     .replace(/\t/g, '  ')
     .replace(/\r/g, '')
+    // eslint-disable-next-line no-control-regex -- strip control chars the font cannot draw
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
   let out = '';
   for (const ch of raw) {

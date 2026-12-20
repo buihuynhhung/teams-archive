@@ -138,8 +138,8 @@ export default defineContentScript({
             endAtISO: options.endAtISO ?? null,
           };
 
-          let converted: ExportMessage[] = [];
-          let source: 'graph' | 'ic3' | 'api' = 'api';
+          let converted: ExportMessage[];
+          let source: 'graph' | 'ic3' | 'api';
           let participants: import('../types/shared').Participant[] = [];
           let memberCount: number | undefined;
           let partialNetwork = false;

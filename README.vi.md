@@ -12,6 +12,8 @@
 ![Chrome MV3](https://img.shields.io/badge/Chrome-MV3-4285F4?logo=googlechrome&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
 ![Built with WXT](https://img.shields.io/badge/built%20with-WXT-67D55E)
+[![Tested with Vitest](https://img.shields.io/badge/tested%20with-Vitest-6E9F18?logo=vitest&logoColor=white)](tests/)
+[![Code style: Prettier](https://img.shields.io/badge/code%20style-Prettier-F7B93E?logo=prettier&logoColor=black)](https://prettier.io)
 
 [English](README.md) · **Tiếng Việt**
 
@@ -111,6 +113,9 @@ Chính sách đầy đủ: [buihuynhhung.github.io/teams-archive/privacy.html](h
 pnpm dev     # watch mode, output ở .output/chrome-mv3
 pnpm build   # build production
 pnpm zip     # đóng gói cho Chrome Web Store
+pnpm test    # unit test (Vitest)
+pnpm lint    # ESLint
+pnpm format  # Prettier
 ```
 
 Load `.output/chrome-mv3` dạng unpacked. WXT không tự mở Chrome (`runner.disabled`).

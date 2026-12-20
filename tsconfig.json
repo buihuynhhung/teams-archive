@@ -10,5 +10,5 @@
     "types": ["chrome"],
     "isolatedModules": true
   },
-  "include": ["src/**/*", "wxt.config.ts"]
+  "include": ["src/**/*", "tests/**/*", "wxt.config.ts", "vitest.config.ts"]
 }

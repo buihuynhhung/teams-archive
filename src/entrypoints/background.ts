@@ -62,7 +62,7 @@ async function ensureContentScript(tabId: number) {
       files: ['content-scripts/content.js'],
     });
   } catch (e) {
-    throw new Error(`Không gắn được content script: ${(e as Error).message || String(e)}`);
+    throw new Error(`Không gắn được content script: ${(e as Error).message || String(e)}`, { cause: e });
   }
   for (let i = 0; i < 8; i++) {
     await new Promise(r => setTimeout(r, 80));

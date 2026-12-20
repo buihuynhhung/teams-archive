@@ -4,6 +4,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+- ESLint and Prettier, with `pnpm lint` and `pnpm format`.
+- Vitest unit tests for search, message normalization, channel threading, file names, URL guards and reaction emoji.
+- CI now runs lint, format check and tests on every pull request.
+
 ## [1.0.1] - 2026-12-20
 
 ### Added

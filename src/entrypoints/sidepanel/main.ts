@@ -223,7 +223,7 @@ async function downloadExport(conversationId?: string) {
     : 'all';
   const filename = archiveExportName(label, conversationId, format);
   let blob: Blob;
-  let count = 0;
+  let count: number;
   try {
   if (format === 'pdf') {
     const sections = conversationId

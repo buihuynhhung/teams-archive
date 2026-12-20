@@ -16,11 +16,14 @@ Load `.output/chrome-mv3` as an unpacked extension in `chrome://extensions` (Dev
 ## Before you open a pull request
 
 ```bash
+pnpm lint
+pnpm format:check   # or `pnpm format` to fix
 pnpm typecheck
+pnpm test
 pnpm build
 ```
 
-Both run in CI on every pull request.
+All of these run in CI on every pull request. Add or update tests in `tests/` when you change search, normalization, threading or other pure logic.
 
 - Keep pull requests small and focused on one change.
 - Test against a real Teams web session (chat and, if relevant, channel).
